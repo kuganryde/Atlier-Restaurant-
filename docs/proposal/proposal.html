@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Atelier Ochre Pricing and Proposal</title>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;1,6..72,300;1,6..72,400&display=swap" rel="stylesheet">
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:'Hanken Grotesk','Helvetica Neue',Arial,sans-serif;color:#d8d1c5;background:#11100e;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{position:relative;width:210mm;height:297mm;overflow:hidden;background:#11100e;display:flex;flex-direction:column;page-break-after:always;break-after:page}
+.page:last-child{page-break-after:auto;break-after:auto}
+.eyebrow{font-size:6.6pt;letter-spacing:.3em;text-transform:uppercase;color:#e3a867;font-weight:600}
+.brand{font-family:'Newsreader',Georgia,serif;font-weight:300;font-size:13pt;letter-spacing:.2em;text-transform:uppercase;color:#f3efe6}.brand b{color:#d9954a;font-weight:300}
+.top{display:flex;justify-content:space-between;align-items:center;padding:9mm 13mm 0}
+.tag{font-size:6.2pt;letter-spacing:.24em;text-transform:uppercase;color:#e3a867;border:1px solid #b87f3e;padding:1.6mm 3.4mm;border-radius:99px}
+h1{font-family:'Newsreader',Georgia,serif;font-weight:300;font-size:27pt;line-height:1.05;letter-spacing:-.02em;color:#f8f3e9}
+h1 em{font-style:italic;color:#e3a867}
+h2{font-family:'Newsreader',Georgia,serif;font-weight:400;font-size:13pt;color:#f3efe6}
+.lede{font-size:8.6pt;line-height:1.55;font-weight:300;max-width:150mm;margin-top:2.6mm}
+.pad{padding-left:13mm;padding-right:13mm}
+.rule{border-bottom:1px solid #2a2520}
+
+.hero{position:relative;height:58mm;overflow:hidden;border-bottom:1px solid #5a4a33}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%;opacity:.5}
+.hero::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(17,16,14,.5),rgba(17,16,14,.97))}
+.hero-in{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding-bottom:7mm}
+
+/* tiers */
+.tiers{display:grid;grid-template-columns:repeat(3,1fr);gap:4mm;padding:6mm 13mm 5mm}
+.tier{border:1px solid #3a332b;background:#15130f;padding:5mm 4.4mm;display:flex;flex-direction:column;position:relative}
+.tier.hot{border-color:#b87f3e;background:linear-gradient(180deg,#1b1511,#15130f)}
+.badge{position:absolute;top:-2.4mm;left:4.4mm;background:#d9954a;color:#1a1109;font-size:5.6pt;letter-spacing:.2em;text-transform:uppercase;font-weight:700;padding:.8mm 2.2mm}
+.tier h3{font-family:'Newsreader',Georgia,serif;font-weight:400;font-size:14pt;color:#f3efe6}
+.tier .for{font-size:6.6pt;color:#a39b8e;margin:.6mm 0 3mm;line-height:1.4;min-height:9mm}
+.price{font-family:'Newsreader',Georgia,serif;font-size:20pt;font-weight:300;color:#e3a867;line-height:1}
+.price small{font-size:7pt;color:#a39b8e;font-family:'Hanken Grotesk',sans-serif;letter-spacing:.04em}
+.mo{font-size:8pt;color:#e3c9a0;margin:1.4mm 0 3.4mm;padding-bottom:3mm;border-bottom:1px solid #2a2520}
+.tier ul{list-style:none}
+.tier li{position:relative;padding-left:3.4mm;font-size:7pt;line-height:1.42;margin-bottom:1.3mm;color:#cfc8bb}
+.tier li::before{content:'';position:absolute;left:0;top:1.3mm;width:1.3mm;height:1.3mm;background:#d9954a;transform:rotate(45deg)}
+.tier li b{color:#f3efe6;font-weight:500}
+.tier li.soon{color:#8f877b}.tier li.soon::before{background:none;border:1px solid #d9954a}
+
+.two{display:grid;grid-template-columns:1fr 1fr;gap:9mm;padding:5mm 13mm}
+table{width:100%;border-collapse:collapse;font-size:7.2pt}
+th{font-size:5.9pt;letter-spacing:.16em;text-transform:uppercase;font-weight:500;color:#a39b8e;text-align:left;padding:0 0 1.4mm}
+td{padding:1.5mm 0;border-top:1px solid #2a2520;color:#cfc8bb;vertical-align:top}
+td.k{color:#f3efe6}td.r{text-align:right;color:#e3c9a0;white-space:nowrap;font-weight:500}
+.roi{background:#171513;border:1px solid #3a332b;padding:4mm 4.4mm}
+.roi .big{font-family:'Newsreader',Georgia,serif;font-size:19pt;font-weight:300;color:#e3a867;line-height:1.05;margin:1.4mm 0}
+.roi p{font-size:7pt;line-height:1.5;color:#cfc8bb}
+.roi .row{display:flex;justify-content:space-between;font-size:7pt;padding:1.1mm 0;border-top:1px solid #2a2520;color:#cfc8bb}
+.roi .row b{color:#f3efe6;font-weight:500}
+.note{font-size:6.2pt;color:#8f877b;line-height:1.45;margin-top:2mm}
+
+.foot{margin-top:auto;padding:3mm 13mm 4mm;background:#1b1511;border-top:2px solid #b87f3e;display:flex;justify-content:space-between;align-items:center;font-size:6.6pt;color:#a39b8e}
+.foot b{font-family:'Newsreader',Georgia,serif;font-weight:400;font-size:9pt;letter-spacing:.12em;color:#f3efe6;text-transform:uppercase}
+.foot span{color:#e3c9a0}
+
+/* page 2 */
+.sec{padding:6mm 13mm 0}
+.sec h2{margin:1mm 0 3mm}
+.matrix td.c,.matrix th.c{text-align:center;width:17%}
+.dot{display:inline-block;width:2.4mm;height:2.4mm;border-radius:50%;background:#d9954a}
+.dash{color:#5a5248}
+.matrix td.g{padding-top:3mm;border-top:1px solid #5a4a33;font-size:5.9pt;letter-spacing:.18em;text-transform:uppercase;color:#e3a867;font-weight:600}
+.terms{display:grid;grid-template-columns:1fr 1fr;gap:8mm}
+.terms h4{font-size:6.2pt;letter-spacing:.22em;text-transform:uppercase;color:#e3a867;font-weight:600;margin-bottom:1.8mm}
+.terms li{list-style:none;position:relative;padding-left:3.2mm;font-size:7pt;line-height:1.45;margin-bottom:1.3mm;color:#cfc8bb}
+.terms li::before{content:'';position:absolute;left:0;top:1.3mm;width:1.3mm;height:1.3mm;background:#d9954a;transform:rotate(45deg)}
+.terms li b{color:#f3efe6;font-weight:500}
+
+/* page 3: proposal template */
+.field{display:flex;gap:3mm;align-items:flex-end;margin-bottom:3mm}
+.field label{font-size:6pt;letter-spacing:.18em;text-transform:uppercase;color:#a39b8e;white-space:nowrap;min-width:30mm}
+.field i{flex:1;border-bottom:1px solid #5a4a33;height:5mm}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:0 8mm}
+.chk{display:flex;gap:2.4mm;align-items:flex-start;font-size:7.2pt;color:#cfc8bb;margin-bottom:1.8mm;line-height:1.4}
+.chk s{display:inline-block;flex:none;width:3mm;height:3mm;border:1px solid #d9954a;margin-top:.3mm;text-decoration:none}
+.chk b{color:#f3efe6;font-weight:500}
+.sign{display:grid;grid-template-columns:1fr 1fr;gap:10mm;margin-top:4mm}
+.sign>div{border-top:1px solid #8f877b;margin-top:13mm;padding-top:1.6mm;font-size:6.4pt;letter-spacing:.14em;text-transform:uppercase;color:#a39b8e;line-height:1.7}
+.sign .sp{height:13mm}
+.tl{display:grid;grid-template-columns:repeat(4,1fr);gap:3mm}
+.tl div{border-left:1px solid #b87f3e;padding-left:2.6mm;font-size:7pt;line-height:1.45;color:#cfc8bb}
+.tl b{display:block;color:#f3efe6;font-weight:500;font-size:7.4pt}
+.tl em{display:block;font-style:normal;font-size:5.8pt;letter-spacing:.18em;text-transform:uppercase;color:#e3a867;margin-bottom:.6mm}
+</style></head><body>
+
+<!-- ============ PAGE 1: PRICING ============ -->
+<div class="page">
+  <section class="hero">
+    <img src="../../public/images/langoustine.jpg" alt="">
+    <div class="hero-in">
+      <div class="top"><div class="brand">Atelier <b>Ochre</b></div><div class="tag">Pricing Sheet</div></div>
+      <div class="pad">
+        <h1>Fill every seat.<br><em>Choose how far to go.</em></h1>
+        <p class="lede">Three packages, one reservation system. Each is deployed privately for your restaurant, in your look and your language, and priced in Malaysian ringgit.</p>
+      </div>
+    </div>
+  </section>
+
+  <section class="tiers">
+    <div class="tier">
+      <h3>Starter</h3><p class="for">A beautiful site that takes protected bookings.</p>
+      <div class="price">RM 6,000 <small>&ndash; 10k setup</small></div>
+      <div class="mo">+ RM 300 &ndash; 500 / month</div>
+      <ul>
+        <li><b>Branded website</b> in your theme and photography</li>
+        <li><b>Live booking</b> with exact seats left, no overselling</li>
+        <li><b>Luxury confirmation emails</b> with calendar file</li>
+        <li><b>Newsletter</b> sign-up with one-click unsubscribe</li>
+        <li><b>Load protection</b> and spam traps</li>
+        <li>Hosting, monitoring and security updates</li>
+      </ul>
+    </div>
+    <div class="tier hot"><span class="badge">Most chosen</span>
+      <h3>Pro</h3><p class="for">The full seat-protection loop, with an AI host.</p>
+      <div class="price">RM 12,000 <small>&ndash; 20k setup</small></div>
+      <div class="mo">+ RM 800 &ndash; 1,500 / month</div>
+      <ul>
+        <li><b>Everything in Starter</b></li>
+        <li><b>AI concierge</b> answers questions and books, only after the guest says yes</li>
+        <li><b>Self-service</b> change, cancel and reconfirm links</li>
+        <li><b>Reminders</b> at 48h, 30h and day-of</li>
+        <li><b>Auto-release</b> of unconfirmed seats at 24h</li>
+        <li><b>Held waitlist</b> that refills cancellations</li>
+        <li>Priority support and monthly health report</li>
+      </ul>
+    </div>
+    <div class="tier">
+      <h3>Signature</h3><p class="for">For groups and hotels that want the whole stack.</p>
+      <div class="price">RM 25,000 <small>&ndash; 40k setup</small></div>
+      <div class="mo">+ RM 2,000 &ndash; 3,500 / month</div>
+      <ul>
+        <li><b>Everything in Pro</b></li>
+        <li><b>Multiple outlets</b> or menus under one roof</li>
+        <li><b>Custom integrations</b> to your POS or CRM, scoped per client</li>
+        <li class="soon"><b>Staff dashboard</b> and daily service brief (to be built)</li>
+        <li class="soon"><b>Card deposits</b> for tasting menus (to be built)</li>
+        <li class="soon"><b>WhatsApp concierge</b> (to be built)</li>
+        <li>Named account lead and quarterly review</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="two rule" style="border-top:1px solid #2a2520">
+    <div>
+      <p class="eyebrow">Optional extras</p><h2 style="margin:1mm 0 2.4mm">Add only what you need</h2>
+      <table>
+        <tr><td class="k">Extra language (Malay, Mandarin, Tamil)</td><td class="r">RM 1,500</td></tr>
+        <tr><td class="k">Professional food photography coordination</td><td class="r">at cost</td></tr>
+        <tr><td class="k">Persistent storage and backups</td><td class="r">from RM 150 / mo</td></tr>
+        <tr><td class="k">Extra outlet or venue</td><td class="r">from RM 5,000</td></tr>
+        <tr><td class="k">Staff training session</td><td class="r">RM 800</td></tr>
+        <tr><td class="k">Custom change request</td><td class="r">RM 250 / hour</td></tr>
+      </table>
+      <p class="note">Third-party costs such as the email service, AI usage and payment fees are small at restaurant scale and can be billed at cost or bundled into the monthly fee.</p>
+    </div>
+    <div class="roi">
+      <p class="eyebrow">Worked example</p>
+      <div class="big">&asymp; RM 27,000 / month</div>
+      <p>at risk from no-shows at a 14-seat counter. Replace these with your own numbers in the meeting.</p>
+      <div style="margin-top:2mm">
+        <div class="row"><span>Covers per week</span><b>140</b></div>
+        <div class="row"><span>Spend per head</span><b>RM 450</b></div>
+        <div class="row"><span>No-show / late-cancel rate</span><b>10%</b></div>
+        <div class="row"><span>Revenue lost per month</span><b>&asymp; RM 27,000</b></div>
+        <div class="row"><span>If one third is recovered</span><b>&asymp; RM 9,000 / mo</b></div>
+      </div>
+    </div>
+  </section>
+
+  <div class="foot"><div><b>Rydetech Global Enterprise</b></div><div><span>+0107697120</span> &nbsp;&middot;&nbsp; rydetechwizsolutions@proton.me &nbsp;&middot;&nbsp; rydetechglobal.com</div></div>
+</div>
+
+<!-- ============ PAGE 2: INCLUDED + TERMS ============ -->
+<div class="page">
+  <div class="top"><div class="brand">Atelier <b>Ochre</b></div><div class="tag">What&rsquo;s included &middot; Terms</div></div>
+
+  <section class="sec">
+    <p class="eyebrow">Side by side</p><h2>Exactly what each package includes</h2>
+    <table class="matrix">
+      <tr><th>Capability</th><th class="c">Starter</th><th class="c">Pro</th><th class="c">Signature</th></tr>
+      <tr><td class="g" colspan="4">Booking</td></tr>
+      <tr><td class="k">Live seat count, no overselling</td><td class="c"><i class="dot"></i></td><td class="c"><i class="dot"></i></td><td class="c"><i class="dot"></i></td></tr>
+      <tr><td class="k">Load shedding and rate limits for booking rushes</td><td class="c"><i class="dot"></i></td><td class="c"><i class="dot"></i></td><td class="c"><i class="dot"></i></td></tr>
+      <tr><td class="k">Branded confirmation email with calendar file</td><td class="c"><i class="dot"></i></td><td class="c"><i class="dot"></i></td><td class="c"><i class="dot"></i></td></tr>
+      <tr><td class="g" colspan="4">Seat protection</td></tr>
+      <tr><td class="k">Guest self-service change and cancel</td><td class="c dash">&ndash;</td><td class="c"><i class="dot"></i></td><td class="c"><i class="dot"></i></td></tr>
+      <tr><td class="k">48h / 30h reminders and 24h auto-release</td><td class="c dash">&ndash;</td><td class="c"><i class="dot"></i></td><td class="c"><i class="dot"></i></td></tr>
+      <tr><td class="k">Waitlist with held offers</td><td class="c dash">&ndash;</td><td class="c"><i class="dot"></i></td><td class="c"><i class="dot"></i></td></tr>
+      <tr><td class="g" colspan="4">AI and guest experience</td></tr>
+      <tr><td class="k">AI concierge with guardrails</td><td class="c dash">&ndash;</td><td class="c"><i class="dot"></i></td><td class="c"><i class="dot"></i></td></tr>
+      <tr><td class="k">Newsletter with one-click unsubscribe</td><td class="c"><i class="dot"></i></td><td class="c"><i class="dot"></i></td><td class="c"><i class="dot"></i></td></tr>
+      <tr><td class="g" colspan="4">Scale and service</td></tr>
+      <tr><td class="k">Multiple outlets</td><td class="c dash">&ndash;</td><td class="c dash">&ndash;</td><td class="c"><i class="dot"></i></td></tr>
+      <tr><td class="k">Support</td><td class="c">Email</td><td class="c">Priority</td><td class="c">Named lead</td></tr>
+    </table>
+    <p class="note">Staff dashboard, card deposits and WhatsApp concierge are on the roadmap and are not yet built. They are quoted as separate work until delivered.</p>
+  </section>
+
+  <section class="sec terms" style="margin-top:2mm">
+    <div>
+      <h4>Commercial terms</h4>
+      <ul>
+        <li><b>Payment:</b> 50% on signing, 40% at launch, 10% after a 30-day handover period.</li>
+        <li><b>Monthly fee</b> starts at launch, billed in advance, cancel with 30 days&rsquo; notice.</li>
+        <li><b>Pilot option:</b> 60 to 90 days at a reduced setup fee, with a review of no-shows avoided and seats refilled.</li>
+        <li><b>Ownership:</b> your brand, content and guest data stay yours.</li>
+        <li><b>Taxes:</b> prices exclude SST where applicable.</li>
+      </ul>
+    </div>
+    <div>
+      <h4>Data, privacy and service</h4>
+      <ul>
+        <li><b>Privacy:</b> explicit guest consent, signed links and one-click unsubscribe, aligned to Malaysia&rsquo;s PDPA. A privacy policy is required before launch.</li>
+        <li><b>AI disclosure:</b> concierge chats are processed by a third-party AI provider and guests are told so.</li>
+        <li><b>Hosting:</b> a private deployment per client with persistent storage and backups.</li>
+        <li><b>Support hours:</b> Mon to Fri, with a same-day response for booking-impacting faults.</li>
+        <li><b>You provide:</b> logo, copy, photography, menu sign-off, real address and phone.</li>
+      </ul>
+    </div>
+  </section>
+
+  <div class="foot"><div><b>Rydetech Global Enterprise</b></div><div>Indicative pricing, valid 30 days. Final scope and price are confirmed in the signed proposal.</div></div>
+</div>
+
+<!-- ============ PAGE 3: PROPOSAL TEMPLATE ============ -->
+<div class="page">
+  <div class="top"><div class="brand">Atelier <b>Ochre</b></div><div class="tag">Proposal</div></div>
+
+  <section class="sec">
+    <p class="eyebrow">Prepared for</p>
+    <h1 style="font-size:22pt;margin:1mm 0 4mm">Reservation &amp; guest-experience system</h1>
+    <div class="grid2">
+      <div class="field"><label>Restaurant</label><i></i></div>
+      <div class="field"><label>Contact person</label><i></i></div>
+      <div class="field"><label>Email / phone</label><i></i></div>
+      <div class="field"><label>Date</label><i></i></div>
+      <div class="field"><label>Proposal no.</label><i></i></div>
+      <div class="field"><label>Valid until</label><i></i></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <p class="eyebrow">1 &middot; Your situation</p>
+    <div class="grid2" style="margin-top:2mm">
+      <div class="field"><label>Seats / seatings</label><i></i></div>
+      <div class="field"><label>Avg spend per head</label><i></i></div>
+      <div class="field"><label>Covers per week</label><i></i></div>
+      <div class="field"><label>Current no-show rate</label><i></i></div>
+    </div>
+    <div class="field"><label>Main pain points</label><i></i></div>
+    <div class="field"><label></label><i></i></div>
+  </section>
+
+  <section class="sec">
+    <p class="eyebrow">2 &middot; Recommended package</p>
+    <div style="margin-top:2.4mm">
+      <div class="chk"><s></s><div><b>Starter</b> &mdash; branded site, protected booking, luxury emails</div></div>
+      <div class="chk"><s></s><div><b>Pro</b> &mdash; Starter + AI concierge, reminders, auto-release, waitlist</div></div>
+      <div class="chk"><s></s><div><b>Signature</b> &mdash; Pro + multi-outlet and custom integrations</div></div>
+      <div class="chk"><s></s><div><b>Extras:</b> ______________________________________________</div></div>
+    </div>
+  </section>
+
+  <section class="sec">
+    <p class="eyebrow">3 &middot; Investment</p>
+    <table style="margin-top:2mm">
+      <tr><th>Item</th><th style="text-align:right">Amount (RM)</th></tr>
+      <tr><td class="k">One-time setup</td><td class="r">&nbsp;</td></tr>
+      <tr><td class="k">Extras</td><td class="r">&nbsp;</td></tr>
+      <tr><td class="k">Monthly service fee (from launch)</td><td class="r">&nbsp;</td></tr>
+      <tr><td class="k">Total due on signing (50% of setup)</td><td class="r">&nbsp;</td></tr>
+    </table>
+  </section>
+
+  <section class="sec">
+    <p class="eyebrow">4 &middot; Timeline</p>
+    <div class="tl" style="margin-top:2.4mm">
+      <div><em>Week 1</em><b>Discovery</b>Brand, content, menu and policies agreed</div>
+      <div><em>Weeks 2&ndash;3</em><b>Build</b>Site, booking, emails and AI configured</div>
+      <div><em>Week 4</em><b>Test</b>Staff and guest trials, load check</div>
+      <div><em>Week 5</em><b>Launch</b>Go live, handover and training</div>
+    </div>
+    <p class="note">Timeline assumes content and approvals are supplied on schedule.</p>
+  </section>
+
+  <section class="sec">
+    <p class="eyebrow">5 &middot; Acceptance</p>
+    <p style="font-size:7pt;line-height:1.5;margin-top:1.6mm;color:#cfc8bb">By signing, the client accepts this proposal, the package and pricing above, and the terms on the previous page.</p>
+    <div class="sign">
+      <div>For the restaurant<br>Name &middot; Title &middot; Date</div>
+      <div>For Rydetech Global Enterprise<br>Name &middot; Title &middot; Date</div>
+    </div>
+  </section>
+
+  <div class="foot"><div><b>Rydetech Global Enterprise</b></div><div><span>+0107697120</span> &nbsp;&middot;&nbsp; rydetechwizsolutions@proton.me &nbsp;&middot;&nbsp; rydetechglobal.com</div></div>
+</div>
+</body></html>
