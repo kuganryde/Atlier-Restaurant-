@@ -1,3 +1,5 @@
+import { useLayoutEffect } from 'react';
+import { initMotion } from './lib/motion.ts';
 import { Header } from './sections/Header.tsx';
 import { Hero } from './sections/Hero.tsx';
 import { Manifesto } from './sections/Manifesto.tsx';
@@ -10,8 +12,12 @@ import { Footer } from './sections/Footer.tsx';
 import { Concierge } from './components/Concierge.tsx';
 
 export default function App() {
+  // Layout effect so hidden start states apply before first paint (no flash of unanimated content).
+  useLayoutEffect(() => initMotion(), []);
+
   return (
     <>
+      <div aria-hidden data-progress className="fixed inset-x-0 top-0 z-[60] h-0.5 bg-gradient-to-r from-ochre-lo to-ochre-hi" />
       <Header />
       <main id="main">
         <Hero />

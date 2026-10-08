@@ -6,7 +6,7 @@ export function Repertoire() {
   return (
     <section id="repertoire" aria-labelledby="rep-h" className="border-b border-line bg-[#12110f] py-24 md:pb-28">
       <div className="mx-auto max-w-[1296px] px-4 sm:px-10">
-        <div className="flex flex-wrap items-start justify-between gap-6">
+        <div data-reveal className="flex flex-wrap items-start justify-between gap-6">
           <div>
             <p className="mb-3.5 text-xs uppercase tracking-[.2em] text-ochre-hi">03 / The Repertoire</p>
             <h2 id="rep-h" className="font-display text-[clamp(2.25rem,4.4vw,3.75rem)] font-light leading-[1.05] text-ivory">
@@ -21,12 +21,13 @@ export function Repertoire() {
 
         {/* Gapless 12-col bento: 6 | 3 | 3 over 6, no dead cells. */}
         <div className="mt-14 grid gap-4 md:grid-cols-12 md:grid-rows-[290px_230px]">
-          <article className={`${card} min-h-[420px] md:col-span-6 md:row-span-2`}>
+          <article data-reveal="scale" className={`${card} min-h-[420px] md:col-span-6 md:row-span-2`}>
             <img
               src="/images/langoustine.jpg"
               alt="Charred langoustine on a dark ceramic plate with a green curry-leaf emulsion, wreathed in smoke"
               loading="lazy"
-              className="absolute inset-0 size-full object-cover transition-transform duration-700 group-hover:scale-105"
+              data-parallax
+              className="absolute inset-0 size-full object-cover"
             />
             <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-transparent from-40% to-[#0e0d0b]/95" />
             <span className={num}>01</span>
@@ -39,7 +40,7 @@ export function Repertoire() {
             </div>
           </article>
 
-          <article className={`${card} min-h-[260px] bg-gradient-to-br from-[#2a1d14] to-[#14100c] md:col-span-3`}>
+          <article data-reveal="scale" className={`${card} min-h-[260px] bg-gradient-to-br from-[#2a1d14] to-[#14100c] md:col-span-3`}>
             <span className={num}>02</span>
             <div className="absolute inset-x-[22px] top-5 pr-6">
               <p className="mb-1.5 text-[11px] uppercase tracking-[.14em] text-muted">Fermentation / Aging</p>
@@ -50,7 +51,7 @@ export function Repertoire() {
             </p>
           </article>
 
-          <article className={`${card} min-h-[260px] bg-[#0e0b09] md:col-span-3`}>
+          <article data-reveal="scale" className={`${card} min-h-[260px] bg-[#0e0b09] md:col-span-3`}>
             <div
               aria-hidden
               className="glow absolute inset-0"
@@ -69,12 +70,13 @@ export function Repertoire() {
             </p>
           </article>
 
-          <article className={`${card} min-h-[240px] md:col-span-6`}>
+          <article data-reveal="scale" className={`${card} min-h-[240px] md:col-span-6`}>
             <img
               src="/images/wines.jpg"
               alt="Bottles of wine in a candlelit cellar"
               loading="lazy"
-              className="absolute inset-y-0 right-0 hidden h-full w-[46%] object-cover transition-transform duration-700 group-hover:scale-105 md:block"
+              data-parallax
+              className="absolute inset-y-0 right-0 hidden h-full w-[46%] object-cover md:block"
             />
             <div aria-hidden className="absolute inset-0 bg-gradient-to-r from-[#0e0d0b] from-45% via-[#0e0d0b]/55 to-[#0e0d0b]/10" />
             <span className={num}>04</span>

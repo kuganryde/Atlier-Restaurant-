@@ -7,7 +7,7 @@ gsap.registerPlugin(ScrollTrigger);
 function Pill({ src, alt, className }: { src: string; alt: string; className: string }) {
   return (
     <span className={`relative mx-1 inline-block overflow-hidden rounded-full border border-[#3a332b] align-middle ${className}`}>
-      <img src={src} alt={alt} loading="lazy" className="absolute inset-0 size-full object-cover" />
+      <img src={src} alt={alt} loading="lazy" data-parallax className="absolute inset-0 size-full object-cover" />
     </span>
   );
 }
@@ -45,7 +45,7 @@ export function Manifesto() {
         <div className="grid items-end gap-10 lg:grid-cols-[72px_minmax(0,1fr)_240px]">
           <div aria-hidden className="hidden h-[520px] gap-2 lg:flex">
             {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="w-px bg-[#4a433a]" />
+              <div key={i} data-grow className="w-px bg-[#4a433a]" />
             ))}
           </div>
           <h2
@@ -63,12 +63,12 @@ export function Manifesto() {
             <Pill src="/images/pill-copper.jpg" alt="Copper fermentation vessels" className="mr-3 h-[68px] w-[154px]" />
             <span className="scrub text-[#8a8175]">living ferments.</span>
           </h2>
-          <p className="pb-3 text-base font-light leading-relaxed text-body">
+          <p data-reveal className="pb-3 text-base font-light leading-relaxed text-body">
             From the stone-ground masala to the slow magic of fermentation, we cook the many kitchens of India with modern
             precision. Every spice comes from small growers and every dish is finished by hand, honouring zero-waste techniques.
           </p>
         </div>
-        <div className="mt-16 flex flex-wrap items-end justify-between gap-6 text-faint">
+        <div data-reveal className="mt-16 flex flex-wrap items-end justify-between gap-6 text-faint">
           <p className="text-[11px] uppercase tracking-[.2em]">Artisan produce · Zero-waste kitchen</p>
           <a href="#repertoire" className="flex items-center gap-3 text-sm hover:text-ivory">
             Scroll to explore

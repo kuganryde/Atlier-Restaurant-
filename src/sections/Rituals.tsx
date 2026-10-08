@@ -15,7 +15,7 @@ export function Rituals() {
     <section id="rituals" aria-labelledby="rit-h" className="border-b border-line bg-[#141210] py-24">
       <div className="mx-auto max-w-[1296px] px-4 sm:px-10">
         <div className="grid gap-12 lg:grid-cols-[340px_minmax(0,1fr)]">
-          <div className="flex flex-col justify-between gap-12">
+          <div data-reveal className="flex flex-col justify-between gap-12">
             <div>
               <h2 id="rit-h" className="font-display text-[clamp(2.5rem,4.6vw,4rem)] font-light leading-[1.05] text-ivory">
                 The Artisan Rituals
@@ -45,7 +45,7 @@ export function Rituals() {
             </a>
           </div>
 
-          <div role="group" aria-label="The four stages" className="flex h-auto flex-col gap-3 lg:h-[628px] lg:flex-row">
+          <div data-reveal="scale" role="group" aria-label="The four stages" className="flex h-auto flex-col gap-3 lg:h-[628px] lg:flex-row">
             {STAGES.map((s, i) => {
               const on = active === i;
               return (
@@ -58,7 +58,7 @@ export function Rituals() {
                   aria-pressed={on}
                   className={`relative min-h-[110px] min-w-0 overflow-hidden rounded-md border bg-[#0e0d0b] text-left transition-[flex,border-color] duration-700 ease-out ${on ? 'border-ochre-lo lg:flex-[2.4_1_0] max-lg:min-h-[320px]' : 'border-[#2f2923] lg:flex-[1_1_0]'}`}
                 >
-                  <img src={s.img} alt="" loading="lazy" className="absolute inset-0 size-full object-cover" />
+                  <img src={s.img} alt="" loading="lazy" className={`absolute inset-0 size-full object-cover transition-transform duration-[7000ms] ease-out ${on ? 'scale-110' : 'scale-100'}`} />
                   {on ? (
                     <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-4 bg-gradient-to-b from-transparent to-[#0e0d0b]/90 to-40% p-5 pt-16">
                       <div>

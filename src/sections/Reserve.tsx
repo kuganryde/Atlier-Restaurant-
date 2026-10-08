@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { ChevronDown, CheckCircle2 } from 'lucide-react';
+import { Embers } from '../components/Embers.tsx';
 import { Dialog, Field, fieldCls } from '../components/Dialog.tsx';
 import { api, ApiError } from '../lib/api.ts';
 import {
@@ -47,8 +48,9 @@ export function Reserve() {
         className="glow absolute -bottom-40 left-1/2 h-[560px] w-[900px] -translate-x-1/2"
         style={{ background: 'radial-gradient(50% 50% at 50% 70%, rgba(232,120,40,.45), rgba(16,16,14,0) 70%)' }}
       />
+      <Embers rise={620} className="opacity-70" />
       <div className="relative mx-auto max-w-[1240px] px-4 pb-10 pt-[88px] sm:px-10">
-        <div className="text-center">
+        <div data-reveal className="text-center">
           <p className="mb-5 text-sm uppercase tracking-[.22em] text-ochre-hi">Experience the Feast</p>
           <h2 id="res-h" className="font-display text-[clamp(2.5rem,5.6vw,5rem)] font-normal leading-[1.05] text-[#f6f1e7]">
             Claim Your Seat at the Hearth
@@ -56,6 +58,7 @@ export function Reserve() {
         </div>
 
         <form
+          data-reveal
           onSubmit={(e) => { e.preventDefault(); setOpen(true); }}
           aria-label="Start a reservation"
           className="mt-14 flex flex-col rounded-[28px] border border-[#8a6a3f] bg-[#141210]/80 p-4 md:flex-row md:items-center md:rounded-full md:py-1.5 md:pl-7 md:pr-1.5"

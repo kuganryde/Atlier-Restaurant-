@@ -54,3 +54,62 @@ body {
   .marquee-track, .glow { animation: none; }
   * { transition-duration: 0.01ms !important; }
 }
+
+/* ---------- Motion ---------- */
+/* Hidden start states exist only when initMotion() added .motion (no-preference + JS ok). */
+.motion [data-hero] { opacity: 0; transform: translateY(24px); }
+.motion [data-word] { transform: translateY(112%); }
+.motion [data-reveal] { opacity: 0; transform: translateY(32px); }
+.motion [data-reveal="scale"] { transform: translateY(24px) scale(0.965); }
+.motion [data-grow] { transform: scaleY(0); transform-origin: top; }
+.motion [data-parallax] { scale: 1.16; will-change: transform; }
+[data-progress] { transform: scaleX(0); transform-origin: left; }
+
+.ember {
+  position: absolute;
+  bottom: -12px;
+  border-radius: 9999px;
+  background: radial-gradient(circle, #ffd9a0 0%, #e8963f 55%, rgba(232, 150, 63, 0) 100%);
+  opacity: 0;
+  animation: ember-rise linear infinite;
+  will-change: transform, opacity;
+}
+@keyframes ember-rise {
+  0% { transform: translate(0, 0) scale(0.7); opacity: 0; }
+  12% { opacity: 0.9; }
+  100% { transform: translate(var(--dx, 0), var(--rise, -760px)) scale(0.2); opacity: 0; }
+}
+
+/* Button sheen on hover */
+.btn-ochre { position: relative; overflow: hidden; }
+.btn-ochre::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(110deg, transparent 35%, rgba(255, 255, 255, 0.38) 50%, transparent 65%);
+  transform: translateX(-130%);
+  transition: transform 0.9s ease;
+  pointer-events: none;
+}
+.btn-ochre:hover::after { transform: translateX(130%); }
+
+.marquee-track:hover { animation-play-state: paused; }
+
+@keyframes quote-in {
+  from { opacity: 0; transform: translateY(14px); filter: blur(6px); }
+  to { opacity: 1; transform: none; filter: none; }
+}
+@keyframes dialog-in {
+  from { opacity: 0; transform: translateY(16px) scale(0.97); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+@media (prefers-reduced-motion: no-preference) {
+  .quote-anim { animation: quote-in 0.7s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  dialog[open] { animation: dialog-in 0.4s cubic-bezier(0.2, 0.7, 0.2, 1); }
+  dialog[open]::backdrop { animation: fade-in 0.4s ease; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ember-field { display: none; }
+}
