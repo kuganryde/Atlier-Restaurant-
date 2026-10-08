@@ -1,0 +1,24 @@
+# Atelier Ochre
+
+Landing page and booking backend for Atelier Ochre (React 19, Vite, Tailwind v4, GSAP, Express).
+
+```bash
+npm install
+npm run dev      # Vite + API on http://localhost:3000
+npm run lint     # tsc --noEmit
+npm test         # validation + API tests (node:test via tsx)
+npm run build && npm start   # production server (serves dist/ + API, strict CSP)
+```
+
+## What is functional
+- `GET /api/availability?date=` seats left per seating (14 counter seats; seatings 17:30 and 20:45; Wed to Sun; up to 60 days ahead).
+- `POST /api/reservations` validates, checks capacity atomically and stores the booking; returns a reference (`AO-XXXXXXXX`).
+- `POST /api/newsletter`, `POST /api/inquiries` (private dining), `POST /api/chat` (Gemini concierge; needs `GEMINI_API_KEY`, otherwise reports offline).
+- Data is stored as JSONL in `DATA_DIR` (default `./data`, git-ignored). Single instance only; swap `server/store.ts` for a database to scale out.
+- Validation rules live in `src/shared/booking.ts` and are shared by browser and server.
+
+## Before launch
+- Wire a confirmation email at the hook point in `server/app.ts` (reservations) and send newsletter confirmations.
+- Replace `public/images/*` (cropped from the design comps) with real photography; replace the placeholder guest quotes in `src/sections/Cellar.tsx`.
+- Add real Privacy / Terms / Accessibility pages and confirm the Instagram and press addresses.
+- Static hosts (Netlify/Vercel SPA-only) will not run the API; deploy the Node server or the included `Dockerfile`.
