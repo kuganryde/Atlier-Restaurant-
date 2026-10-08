@@ -9,6 +9,7 @@ import {
   validateReservation,
 } from '../src/shared/booking.ts';
 import * as store from './store.ts';
+import { inquiryMail, newsletterMail, reservationMails, send } from './mail.ts';
 
 /** Tiny fixed-window limiter per IP. Use a shared store (Redis) if you scale past one instance. */
 function rateLimit(max: number, windowMs = 60_000) {
@@ -122,7 +123,8 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
               : 'That seating is fully booked. Please choose another.',
         });
       }
-      // Hook point: send the confirmation email here (e.g. Resend) once a provider is configured.
+      // Best-effort email; the booking is already stored, so never await or fail on it.
+      for (const m of reservationMails(result.record)) void send(m);
       console.log(`[reservation] ${result.record.id} ${result.record.date} ${result.record.seating} x${result.record.party}`);
       res.status(201).json({ id: result.record.id });
     } catch (err) {
@@ -136,7 +138,8 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
     const email = validateEmail(req.body?.email);
     if (!email) return res.status(422).json({ error: 'Enter a valid email address.' });
     try {
-      await store.subscribe(email);
+      const { created } = await store.subscribe(email);
+      if (created) void send(newsletterMail(email)); // only first signup, so the form can't be used to spam an address
       // Same response whether new or existing: avoids leaking who is subscribed.
       res.status(201).json({ ok: true });
     } catch (err) {
@@ -155,6 +158,7 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
     }
     try {
       await store.addInquiry({ name, email, message });
+      void send(inquiryMail({ name, email, message }));
       res.status(201).json({ ok: true });
     } catch (err) {
       console.error('inquiry failed', err);
