@@ -2,6 +2,7 @@ import { SEATINGS, validateReservation, type FieldErrors, type ReservationRecord
 import * as store from './store.ts';
 import { cancelledMails, changedMails, dayOfMail, nudge30Mail, reminder48Mail, releasedMails, reservationMails, send, staffNote, waitlistJoinedMails, waitlistOfferExpiredMail, waitlistOfferMail, reconfirmDeadline } from './mail.ts';
 import { slotStartMs } from '../src/shared/booking.ts';
+import { maybeSendBrief } from './brief.ts';
 
 // Self-service changes and the waitlist. Every state change goes through here so the right emails
 // always follow (cancel -> seats freed -> next waitlisted guest offered -> emails), whichever door
@@ -164,7 +165,11 @@ export async function tick(now = Date.now()): Promise<TickSummary> {
 let timer: NodeJS.Timeout | undefined;
 export function startScheduler(everyMs = 30_000) {
   if (timer) return;
-  timer = setInterval(() => void tick().catch((err) => console.error('[scheduler]', err instanceof Error ? err.message : err)), everyMs);
+  const fail = (err: unknown) => console.error('[scheduler]', err instanceof Error ? err.message : err);
+  timer = setInterval(() => {
+    void tick().catch(fail);
+    void maybeSendBrief().catch(fail);
+  }, everyMs);
   timer.unref();
   console.log('[scheduler] reminders and waitlist sweep running');
 }

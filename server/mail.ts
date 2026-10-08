@@ -263,7 +263,7 @@ const clock = (ms: number) =>
   new Intl.DateTimeFormat('en-GB', { timeZone: VENUE.timeZone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ms)) +
   ` ${VENUE.timeZoneLabel}`;
 const slotText = (r: { date: string; seating: string }) => `${formatDate(r.date)} at ${r.seating} ${VENUE.timeZoneLabel}`;
-const teamTo = () => cfg().team;
+export const teamTo = () => cfg().team;
 
 /** Reconfirmation must arrive this long before service, or the seat is released. */
 export const RECONFIRM_HOURS_BEFORE = 24;

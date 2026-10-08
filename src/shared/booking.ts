@@ -39,6 +39,10 @@ export interface ReservationRecord extends Omit<ReservationInput, 'website' | 'c
   cancelledBy?: 'guest' | 'system' | 'staff';
   /** Reminder kinds already sent, so a restart never re-sends one. */
   reminders?: Partial<Record<'r48' | 'r30' | 'r4' | 'released', string>>;
+  /** Set by staff on the night: who turned up. Absent until marked. */
+  attendance?: 'arrived' | 'noshow';
+  /** Private staff note (never shown to guests). */
+  staffNote?: string;
 }
 
 export interface WaitlistEntry {

@@ -90,7 +90,9 @@ type ResEvent =
   | { type: 'cancel'; id: string; at: string; by: 'guest' | 'system' | 'staff' }
   | { type: 'reconfirm'; id: string; at: string }
   | { type: 'modify'; id: string; at: string; date: string; seating: Seating; party: number }
-  | { type: 'reminder'; id: string; at: string; kind: 'r48' | 'r30' | 'r4' | 'released' };
+  | { type: 'reminder'; id: string; at: string; kind: 'r48' | 'r30' | 'r4' | 'released' }
+  | { type: 'attend'; id: string; at: string; state: 'arrived' | 'noshow' | null }
+  | { type: 'note'; id: string; at: string; note: string };
 
 function applyEvent(ev: ResEvent) {
   const r = byId.get(ev.id);
@@ -114,6 +116,14 @@ function applyEvent(ev: ResEvent) {
       break;
     case 'reminder':
       r.reminders = { ...r.reminders, [ev.kind]: ev.at };
+      break;
+    case 'attend':
+      if (ev.state) r.attendance = ev.state;
+      else delete r.attendance;
+      break;
+    case 'note':
+      if (ev.note) r.staffNote = ev.note;
+      else delete r.staffNote;
       break;
   }
 }
@@ -255,6 +265,59 @@ export function reconfirm(id: string): Promise<{ ok: true; record: ReservationRe
 
 export function markReminder(id: string, kind: 'r48' | 'r30' | 'r4' | 'released'): Promise<void> {
   return serial(() => emit({ type: 'reminder', id, kind, at: new Date().toISOString() }));
+}
+
+// ---- staff dashboard ----
+
+const copy = (r: ReservationRecord): ReservationRecord => ({ ...r, reminders: r.reminders && { ...r.reminders } });
+
+/** Every booking for a night (cancelled ones included, so staff can see what changed), in service order. */
+export const reservationsOn = (date: string): ReservationRecord[] =>
+  [...byId.values()]
+    .filter((r) => r.date === date)
+    .sort((a, b) => a.seating.localeCompare(b.seating) || a.name.localeCompare(b.name))
+    .map(copy);
+
+/** Waitlist rows for a night that still matter (waiting or holding an offer), oldest first. */
+export const waitlistOn = (date: string): WaitlistEntry[] =>
+  [...wl.values()]
+    .filter((e) => e.date === date && (e.status === 'waiting' || e.status === 'offered'))
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+    .map((e) => ({ ...e }));
+
+export function setAttendance(id: string, state: 'arrived' | 'noshow' | null): Promise<{ ok: boolean }> {
+  return serial(() => {
+    const r = byId.get(id);
+    if (!r || !isActive(r)) return { ok: false };
+    emit({ type: 'attend', id, state, at: new Date().toISOString() });
+    return { ok: true };
+  });
+}
+
+export function setStaffNote(id: string, note: string): Promise<{ ok: boolean }> {
+  return serial(() => {
+    if (!byId.has(id)) return { ok: false };
+    emit({ type: 'note', id, note: note.slice(0, 300), at: new Date().toISOString() });
+    return { ok: true };
+  });
+}
+
+/** Attendance and cover totals over a date range (inclusive): the numbers that prove the system's value. */
+export function attendanceStats(from: string, to: string) {
+  let booked = 0, covers = 0, arrived = 0, noshow = 0, cancelled = 0, autoReleased = 0;
+  for (const r of byId.values()) {
+    if (r.date < from || r.date > to) continue;
+    if (!isActive(r)) {
+      cancelled++;
+      if (r.cancelledBy === 'system') autoReleased++;
+      continue;
+    }
+    booked++;
+    covers += r.party;
+    if (r.attendance === 'arrived') arrived += r.party;
+    if (r.attendance === 'noshow') noshow += r.party;
+  }
+  return { booked, covers, arrived, noshow, cancelled, autoReleased };
 }
 
 export type ModifyResult =

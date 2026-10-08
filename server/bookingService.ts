@@ -20,7 +20,7 @@ export type CreateOutcome =
  * The single path every booking takes (website form and AI concierge alike), so the same
  * validation, capacity, per-guest limits and confirmation emails apply no matter how it arrives.
  */
-export async function createReservation(raw: unknown, source: 'form' | 'ai'): Promise<CreateOutcome> {
+export async function createReservation(raw: unknown, source: 'form' | 'ai' | 'staff'): Promise<CreateOutcome> {
   const v = validateReservation(raw);
   if (!v.ok) return { ok: false, status: 422, code: 'invalid', message: 'Please check the highlighted fields.', fields: v.errors };
   try {

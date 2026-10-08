@@ -11,6 +11,7 @@ import * as store from './store.ts';
 import { createReservation } from './bookingService.ts';
 import { joinWaitlist } from './bookingActions.ts';
 import { registerPages } from './pages.ts';
+import { registerStaff } from './staff.ts';
 import { AiUnavailable, runAgent, type ChatTurn } from './agent/agent.ts';
 import { aiEnabled } from './agent/deepseek.ts';
 import { cleanText } from './agent/guardrails.ts';
@@ -65,7 +66,7 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
   app.use(loadShed(cfgInt('MAX_IN_FLIGHT', 400)));
   app.use(securityHeaders(isProd));
   app.use(express.json({ limit: '16kb' }));
-  app.use(express.urlencoded({ extended: false, limit: '2kb' }));
+  app.use(express.urlencoded({ extended: false, limit: '8kb' }));
 
   // Every /api call: generous per-IP ceiling against floods; stricter route limits below.
   app.use('/api', rateLimit([240, 60_000]));
@@ -112,6 +113,8 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
 
   // Self-service pages linked from emails: manage a booking, claim a waitlist seat.
   registerPages(app, rateLimit([40, 60_000]));
+  // Staff dashboard: password-gated, disabled entirely unless STAFF_PASSWORD is set.
+  registerStaff(app);
 
   app.post('/api/newsletter', rateLimit([6, 60_000], [20, 3_600_000]), async (req, res) => {
     if (req.body && typeof req.body.website === 'string' && req.body.website.trim()) return res.status(201).json({ ok: true });
