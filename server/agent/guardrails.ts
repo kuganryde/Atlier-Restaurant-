@@ -21,8 +21,16 @@ export const looksLikeInjection = (s: string) => INJECTION.some((r) => r.test(s)
 
 // The guest must say yes in their own words before anything is booked.
 const AFFIRM = /\b(yes|yeah|yep|yup|confirm(ed)?|go ahead|book it|please book|proceed|ok(ay)?|sure|correct|looks good|that'?s right|ya|boleh|setuju)\b/i;
-const NEGATE = /\b(no|not|don'?t|dont|cancel|change|wrong|stop|wait|instead|actually)\b/i;
-export const isAffirmative = (s: string) => AFFIRM.test(s) && !NEGATE.test(s);
+// A "no" only counts when it opens the message or is paired with change intent. A plain
+// substring test wrongly rejected "yes, no allergies" or "yes, I don't need anything else".
+const LEADING_NO = /^\W*(no|nope|nah|not|don'?t|do not|stop|wait|actually|hold on)\b/i;
+const CHANGE = /\b(change|wrong|incorrect|instead|cancel|different|modify|edit|not right|not (ok|okay|correct|sure))\b/i;
+export const isAffirmative = (s: string) => AFFIRM.test(s) && !LEADING_NO.test(s) && !CHANGE.test(s);
+
+/** The assistant is asking the guest to confirm a booking. */
+export const asksForConfirmation = (s: string) => /\b(reply|say|type|respond)\b[^.]{0,20}\byes\b|\bplease confirm\b|\bconfirm (this|your|the) (booking|reservation)\b/i.test(s);
+/** The assistant is claiming a booking is done. */
+export const claimsBooked = (s: string) => /\b(your|the) (table|booking|reservation) (is|has been|was) (now )?(confirmed|booked|made|secured)\b|\bi('ve| have) (booked|confirmed|reserved)\b|\bbooking (is )?complete\b/i.test(s);
 
 // ---------- Output ----------
 
