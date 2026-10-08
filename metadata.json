@@ -1,0 +1,6 @@
+{
+  "name": "Atelier Suvarna — Indian-Malaysian Gastronomy & Ancient Artistry",
+  "description": "An eleven-course culinary progression fusing ancient Chola temple artistry, heritage Chettinad spices, and Malayan open-hearth rituals.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

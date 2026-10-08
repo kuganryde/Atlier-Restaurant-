@@ -1,0 +1,88 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Satoshi", -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-serif: "Cormorant Garamond", "Cabinet Grotesk", Georgia, serif;
+  --font-display: "Cormorant Garamond", Georgia, serif;
+}
+
+:root {
+  color-scheme: dark;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: #0c0b09;
+  color: #ede7dc;
+  overflow-x: hidden;
+}
+
+h1, h2, h3, h4, .font-display, .font-serif {
+  font-family: var(--font-serif);
+  letter-spacing: -0.015em;
+}
+
+/* Luxury button glow & atmospheric shadows */
+.btn-ochre-glow {
+  background: linear-gradient(135deg, #d49e47 0%, #b84a28 100%);
+  box-shadow: 0 0 25px rgba(212, 158, 71, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.3);
+}
+
+.btn-ochre-glow:hover {
+  background: linear-gradient(135deg, #e5a93c 0%, #c8532a 100%);
+  box-shadow: 0 0 35px rgba(229, 169, 60, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+}
+
+.btn-gold-outline {
+  border: 1px solid rgba(212, 158, 71, 0.4);
+  background: rgba(212, 158, 71, 0.08);
+  transition: all 0.3s ease;
+}
+
+.btn-gold-outline:hover {
+  border-color: #d49e47;
+  background: rgba(212, 158, 71, 0.18);
+  box-shadow: 0 0 20px rgba(212, 158, 71, 0.25);
+}
+
+/* Sacred Jali lattice pattern overlay */
+.bg-jali-pattern {
+  background-color: #0b0907;
+  background-image: radial-gradient(rgba(212, 158, 71, 0.12) 1px, transparent 1px),
+                    radial-gradient(rgba(184, 74, 40, 0.08) 1px, transparent 1px);
+  background-size: 32px 32px;
+  background-position: 0 0, 16px 16px;
+}
+
+/* Architectural grid line background */
+.bg-grid-lines {
+  background-size: 80px 80px;
+  background-image: 
+    linear-gradient(to right, rgba(212, 158, 71, 0.03) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(212, 158, 71, 0.03) 1px, transparent 1px);
+}
+
+/* Custom scrollbar */
+::-webkit-scrollbar {
+  width: 5px;
+}
+::-webkit-scrollbar-track {
+  background: #0a0807;
+}
+::-webkit-scrollbar-thumb {
+  background: #2a201a;
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #d49e47;
+}
+
+@keyframes pulse-subtle {
+  0%, 100% { opacity: 0.9; transform: scale(1); }
+  50% { opacity: 1; transform: scale(1.02); }
+}
+
+.animate-pulse-subtle {
+  animation: pulse-subtle 4s ease-in-out infinite;
+}
+
