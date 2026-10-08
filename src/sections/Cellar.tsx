@@ -67,7 +67,7 @@ export function Cellar() {
               <div className="px-[22px] pb-[18px] pt-5">
                 <p className="mb-1.5 text-xs uppercase tracking-[.16em] text-muted">Sommelier’s Selection</p>
                 <h3 className="font-display text-2xl font-normal text-[#f6f1e7]">2018 vintage ‘La Saignée’</h3>
-                <p className="mt-1.5 text-[15px] font-light text-body">Notes of crushed flint, smoked plum, dried rowanberry</p>
+                <p className="mt-1.5 text-[15px] font-light text-body">Notes of crushed flint, smoked plum, dried rowanberry. Poured alongside the clay-oven courses.</p>
                 <div className="mt-[18px] border-t border-[#3a332b] pt-3 text-center">
                   <p aria-hidden className="font-script text-[30px] leading-[1.1] text-[#e3c9a0]">Jean-Laurent Morel</p>
                   <p className="mt-0.5 text-xs text-muted">Jean-Laurent Morel, Head Sommelier</p>

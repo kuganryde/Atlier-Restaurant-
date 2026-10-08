@@ -86,7 +86,7 @@ export function Footer() {
             <div className={col}>
               <h3 className={h3}>Brand Logo<br />&amp; Philosophy</h3>
               <p className="mt-7 bg-gradient-to-b from-[#d9b27a] to-[#a8743a] bg-clip-text font-serif text-[52px] font-light uppercase leading-[.95] text-transparent">Atelier<br />Ochre</p>
-              <p className="mt-3 text-sm text-[#c9a06a]">The Culinary Atelier &amp; Hearth</p>
+              <p className="mt-3 text-sm text-[#c9a06a]">The Modern Indian Atelier &amp; Hearth</p>
             </div>
             <div className={col}>
               <h3 className={h3}>Contact Coordinates<br />&amp; Location</h3>

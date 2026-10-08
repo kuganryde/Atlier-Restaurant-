@@ -29,7 +29,7 @@ const settle = () => new Promise((r) => setTimeout(r, 50));
 test('booking emails the guest and the team, with escaped HTML', async () => {
   sent.length = 0;
   const date = upcomingOpenDates(todayLocal(), 2)[1];
-  const r = await post('/api/reservations', { date, seating: '17:30', party: 2, experience: '11-Course Solstice Tasting', name: '<b>Ada</b>', email: 'ada@example.com', notes: '<script>x</script>', consent: true });
+  const r = await post('/api/reservations', { date, seating: '17:30', party: 2, experience: '11-Course Signature Tasting', name: '<b>Ada</b>', email: 'ada@example.com', notes: '<script>x</script>', consent: true });
   assert.equal(r.status, 201);
   await settle();
   assert.equal(sent.length, 2);

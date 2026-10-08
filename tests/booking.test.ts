@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { addDays, isOpenDay, upcomingOpenDates, validateEmail, validateReservation } from '../src/shared/booking.ts';
 
 const TODAY = '2026-10-08'; // a Thursday
-const good = { date: '2026-10-24', seating: '17:30', party: 2, experience: '11-Course Solstice Tasting', name: 'Ada Lovelace', email: 'ada@example.com', consent: true };
+const good = { date: '2026-10-24', seating: '17:30', party: 2, experience: '11-Course Signature Tasting', name: 'Ada Lovelace', email: 'ada@example.com', consent: true };
 
 test('accepts a valid reservation', () => {
   const r = validateReservation(good, TODAY);

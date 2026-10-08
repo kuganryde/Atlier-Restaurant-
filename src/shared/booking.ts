@@ -9,7 +9,7 @@ export const OPEN_WEEKDAYS = [0, 3, 4, 5, 6]; // Sun, Wed, Thu, Fri, Sat (closed
 export const SEATINGS = ['17:30', '20:45'] as const;
 export type Seating = (typeof SEATINGS)[number];
 
-export const EXPERIENCES = ['11-Course Solstice Tasting', 'Cellar Reserve Pairing'] as const;
+export const EXPERIENCES = ['11-Course Signature Tasting', '11-Course Vegetarian Tasting', 'Cellar Reserve Pairing'] as const;
 export type Experience = (typeof EXPERIENCES)[number];
 
 export const PARTY_SIZES = [1, 2, 3, 4, 5, 6, 7, 8, 14] as const;
