@@ -18,7 +18,7 @@ npm run build && npm start   # production server (serves dist/ + API, strict CSP
 - Validation rules live in `src/shared/booking.ts` and are shared by browser and server.
 
 ## Before launch
-- Wire a confirmation email at the hook point in `server/app.ts` (reservations) and send newsletter confirmations.
+- Email (Resend): set `RESEND_API_KEY` and `MAIL_FROM`, and verify the sending domain in Resend. Guests get a confirmation, staff get a copy, new subscribers get a welcome, enquiries go to `MAIL_TO_EVENTS`. Without a key nothing is sent and bookings still succeed.
 - Replace `public/images/*` (cropped from the design comps) with real photography; replace the placeholder guest quotes in `src/sections/Cellar.tsx`.
 - Add real Privacy / Terms / Accessibility pages and confirm the Instagram and press addresses.
 - Static hosts (Netlify/Vercel SPA-only) will not run the API; deploy the Node server or the included `Dockerfile`.

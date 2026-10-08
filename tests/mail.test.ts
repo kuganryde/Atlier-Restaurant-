@@ -1,0 +1,63 @@
+import test, { after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import type { AddressInfo } from 'net';
+
+process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ochre-mail-'));
+process.env.RESEND_API_KEY = 're_test_key';
+const { createApp } = await import('../server/app.ts');
+const { upcomingOpenDates, todayLocal } = await import('../src/shared/booking.ts');
+
+const server = createApp().listen(0);
+const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+const realFetch = globalThis.fetch;
+const sent: any[] = [];
+globalThis.fetch = (async (url: any, init: any) => {
+  if (String(url).startsWith('https://api.resend.com')) {
+    sent.push({ headers: init.headers, body: JSON.parse(init.body) });
+    return new Response('{"id":"x"}', { status: 200 });
+  }
+  return realFetch(url, init);
+}) as typeof fetch;
+after(() => { server.close(); fs.rmSync(process.env.DATA_DIR!, { recursive: true, force: true }); });
+
+const post = (url: string, body: unknown) => realFetch(base + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+const settle = () => new Promise((r) => setTimeout(r, 50));
+
+test('booking emails the guest and the team, with escaped HTML', async () => {
+  sent.length = 0;
+  const date = upcomingOpenDates(todayLocal(), 2)[1];
+  const r = await post('/api/reservations', { date, seating: '17:30', party: 2, experience: '11-Course Solstice Tasting', name: '<b>Ada</b>', email: 'ada@example.com', notes: '<script>x</script>', consent: true });
+  assert.equal(r.status, 201);
+  await settle();
+  assert.equal(sent.length, 2);
+  const guest = sent.find((m) => m.body.to === 'ada@example.com');
+  const team = sent.find((m) => m.body.to === 'reservations@atelierochre.com');
+  assert.ok(guest && team);
+  assert.equal(guest.headers.Authorization, 'Bearer re_test_key');
+  assert.ok(!guest.body.html.includes('<script>') && !guest.body.html.includes('<b>Ada'));
+  assert.equal(team.body.reply_to, 'ada@example.com');
+});
+
+test('newsletter welcome is sent once per address', async () => {
+  sent.length = 0;
+  await post('/api/newsletter', { email: 'n@example.com' });
+  await post('/api/newsletter', { email: 'n@example.com' });
+  await settle();
+  assert.equal(sent.length, 1);
+});
+
+test('inquiry goes to events with reply-to; Resend failure does not fail the request', async () => {
+  sent.length = 0;
+  const ok = await post('/api/inquiries', { name: 'Grace', email: 'g@example.com', message: 'Dinner for twenty in November' });
+  assert.equal(ok.status, 201);
+  await settle();
+  assert.equal(sent[0].body.to, 'events@atelierochre.com');
+  assert.equal(sent[0].body.reply_to, 'g@example.com');
+
+  globalThis.fetch = (async (url: any, init: any) => String(url).startsWith('https://api.resend.com') ? new Response('boom', { status: 500 }) : realFetch(url, init)) as typeof fetch;
+  const still = await post('/api/inquiries', { name: 'Grace', email: 'g@example.com', message: 'Second enquiry for the salon' });
+  assert.equal(still.status, 201);
+});
