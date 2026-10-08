@@ -1,5 +1,6 @@
 import crypto from 'crypto';
-import { esc } from './mail.ts';
+import { esc } from './emailTemplate.ts';
+import { appUrl } from './env.ts';
 
 // Unsubscribe links are signed so nobody can unsubscribe (or probe) other people's addresses.
 // Set UNSUBSCRIBE_SECRET in production; without it links only survive until the process restarts.
@@ -11,7 +12,6 @@ if (!secret) {
   }
 }
 
-export const appUrl = () => (process.env.APP_URL || `http://localhost:${process.env.PORT || 3000}`).replace(/\/$/, '');
 
 const sign = (email: string) =>
   crypto.createHmac('sha256', secret!).update(`unsub:${email}`).digest('hex').slice(0, 32);

@@ -1,7 +1,9 @@
 // Shared by the browser and the server so both sides enforce the same rules.
 // The server is the source of truth: client checks are UX only.
 
-export const TIME_ZONE = 'Europe/London';
+import { VENUE } from './venue.ts';
+
+export const TIME_ZONE = VENUE.timeZone;
 export const SEATS_PER_SEATING = 14; // counter seats around the hearth
 export const MAX_ADVANCE_DAYS = 60;
 export const OPEN_WEEKDAYS = [0, 3, 4, 5, 6]; // Sun, Wed, Thu, Fri, Sat (closed Mon & Tue)
