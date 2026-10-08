@@ -32,7 +32,39 @@ export interface ReservationInput {
 export interface ReservationRecord extends Omit<ReservationInput, 'website' | 'consent'> {
   id: string;
   createdAt: string;
+  /** Absent means active (older records predate cancellations). */
+  status?: 'active' | 'cancelled';
+  reconfirmedAt?: string;
+  cancelledAt?: string;
+  cancelledBy?: 'guest' | 'system' | 'staff';
+  /** Reminder kinds already sent, so a restart never re-sends one. */
+  reminders?: Partial<Record<'r48' | 'r30' | 'r4' | 'released', string>>;
 }
+
+export interface WaitlistEntry {
+  id: string;
+  date: string;
+  seating: Seating | 'any';
+  party: number;
+  experience: Experience;
+  name: string;
+  email: string;
+  phone?: string;
+  notes?: string;
+  createdAt: string;
+  status: 'waiting' | 'offered' | 'accepted' | 'expired' | 'declined' | 'left';
+  /** Set while status is 'offered': the slot being held and when the hold ends. */
+  offerSeating?: Seating;
+  offerExpiresAt?: string;
+  reservationId?: string;
+}
+
+/** Start of a seating as epoch ms (the venue's fixed UTC offset applied). */
+export function slotStartMs(date: string, seating: Seating): number {
+  return Date.parse(`${date}T${seating}:00${VENUE.utcOffset}`);
+}
+/** Dinner is a long tasting; calendar entries block this many hours. */
+export const DINNER_HOURS = 3;
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 // Pragmatic RFC 5322 subset; real verification happens when we email the guest.

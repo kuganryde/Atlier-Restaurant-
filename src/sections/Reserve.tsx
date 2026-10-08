@@ -90,6 +90,8 @@ function ReservationDialog({ open, onClose, date, party, experience }: { open: b
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
   const [ref, setRef] = useState('');
+  const [waitPos, setWaitPos] = useState(0);
+  const [anySeating, setAnySeating] = useState(true);
 
   useEffect(() => {
     if (!open) return;
@@ -111,6 +113,15 @@ function ReservationDialog({ open, onClose, date, party, experience }: { open: b
     const f = new FormData(e.currentTarget);
     setStatus('sending'); setErrors({}); setFormError('');
     try {
+      if (soldOut) {
+        const w = await api.post<{ id: string; position: number }>('/api/waitlist', {
+          date, seating: anySeating ? 'any' : seating, party, experience,
+          name: f.get('name'), email: f.get('email'), phone: f.get('phone'), notes: f.get('notes'),
+          consent: f.get('consent') === 'on', website: f.get('website'),
+        });
+        setRef(w.id); setWaitPos(w.position); setStatus('done');
+        return;
+      }
       const res = await api.post<{ id: string }>('/api/reservations', {
         date, seating, party, experience,
         name: f.get('name'), email: f.get('email'), phone: f.get('phone'), notes: f.get('notes'),
@@ -126,28 +137,50 @@ function ReservationDialog({ open, onClose, date, party, experience }: { open: b
   }
 
   const seatsLeft = (s: Seating) => avail?.seatings.find((x) => x.seating === s)?.seatsLeft;
+  // Every seating too small for this party: offer the waitlist instead of a dead end.
+  const soldOut = !!avail && avail.seatings.every((s) => s.seatsLeft < party);
 
   return (
-    <Dialog open={open} onClose={onClose} title={status === 'done' ? 'Reservation received' : 'Complete your reservation'}>
+    <Dialog open={open} onClose={onClose} title={status === 'done' ? (soldOut ? 'You are on the waitlist' : 'Reservation received') : soldOut ? 'Join the waitlist' : 'Complete your reservation'}>
       {status === 'done' ? (
         <div role="status" className="text-center">
           <CheckCircle2 size={44} className="mx-auto text-ochre-hi" aria-hidden />
-          <p className="mt-5 text-body">
-            Your reference is <strong className="font-semibold text-ivory">{ref}</strong>. {formatDate(date)} at {seating}, {partyLabel(party)}.
-          </p>
-          <p className="mt-3 text-sm text-muted">We will confirm by email. To change anything, write to reservations@atelierochre.com quoting your reference.</p>
+          {soldOut ? (
+            <>
+              <p className="mt-5 text-body">
+                Your waitlist reference is <strong className="font-semibold text-ivory">{ref}</strong>. You are number {waitPos} in line for {formatDate(date)}, {partyLabel(party)}.
+              </p>
+              <p className="mt-3 text-sm text-muted">If a seat opens we will email you straight away and hold it for you for 30 minutes.</p>
+            </>
+          ) : (
+            <>
+              <p className="mt-5 text-body">
+                Your reference is <strong className="font-semibold text-ivory">{ref}</strong>. {formatDate(date)} at {seating}, {partyLabel(party)}.
+              </p>
+              <p className="mt-3 text-sm text-muted">A confirmation email with a link to change or cancel is on its way. We will also ask you to reconfirm 48 hours before.</p>
+            </>
+          )}
           <button type="button" onClick={onClose} className="btn-ochre mt-8 min-h-12 rounded-full px-8 text-sm font-semibold uppercase tracking-[.14em]">Close</button>
         </div>
       ) : (
         <form onSubmit={submit} noValidate className="grid gap-4">
           <p className="text-sm text-muted">{formatDate(date)} · {partyLabel(party)} · {experience}</p>
 
-          <fieldset>
+          {soldOut && (
+            <div role="status" className="rounded-lg border border-line-gold bg-[#1b1611] px-4 py-3 text-sm text-body">
+              That evening is fully booked for {partyLabel(party)}. Join the waitlist and we will email you the moment a seat opens.
+              <label className="mt-3 flex items-center gap-3 text-sm">
+                <input type="checkbox" checked={anySeating} onChange={(e) => setAnySeating(e.target.checked)} className="size-4 accent-[#d9954a]" />
+                Either seating is fine
+              </label>
+            </div>
+          )}
+          <fieldset className={soldOut && anySeating ? 'hidden' : undefined}>
             <legend className="mb-1.5 text-xs uppercase tracking-[.14em] text-muted">Seating</legend>
             <div className="grid grid-cols-2 gap-3">
               {SEATINGS.map((s) => {
                 const left = seatsLeft(s);
-                const full = left !== undefined && left < party;
+                const full = !soldOut && left !== undefined && left < party;
                 return (
                   <label key={s} className={`flex min-h-14 cursor-pointer flex-col justify-center rounded-lg border px-4 ${seating === s ? 'border-ochre-hi bg-[#241c14]' : 'border-[#3a332b]'} ${full ? 'cursor-not-allowed opacity-45' : ''}`}>
                     <input type="radio" name="seating" value={s} checked={seating === s} disabled={full} onChange={() => setSeating(s)} className="sr-only" />
@@ -191,7 +224,7 @@ function ReservationDialog({ open, onClose, date, party, experience }: { open: b
           {formError && <p role="alert" className="rounded-lg border border-[#6b3a2a] bg-[#2a1712] px-4 py-3 text-sm text-[#f3c3b0]">{formError}</p>}
 
           <button type="submit" disabled={status === 'sending'} className="btn-ochre min-h-12 rounded-full px-8 text-sm font-semibold uppercase tracking-[.14em]">
-            {status === 'sending' ? 'Sending…' : 'Confirm reservation'}
+            {status === 'sending' ? 'Sending…' : soldOut ? 'Join the waitlist' : 'Confirm reservation'}
           </button>
         </form>
       )}

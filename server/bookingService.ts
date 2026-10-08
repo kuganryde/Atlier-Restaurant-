@@ -14,7 +14,7 @@ import { reservationMails, send } from './mail.ts';
 
 export type CreateOutcome =
   | { ok: true; record: ReservationRecord }
-  | { ok: false; status: number; code: 'invalid' | 'full' | 'duplicate' | 'email_limit' | 'busy' | 'error'; message: string; fields?: FieldErrors };
+  | { ok: false; status: number; code: 'invalid' | 'full' | 'duplicate' | 'email_limit' | 'past' | 'busy' | 'error'; message: string; fields?: FieldErrors };
 
 /**
  * The single path every booking takes (website form and AI concierge alike), so the same
@@ -45,6 +45,8 @@ export async function createReservation(raw: unknown, source: 'form' | 'ai'): Pr
         return { ok: false, status: 409, code: 'duplicate', message: 'A reservation already exists for this email at that seating. Check your confirmation email, or contact us to change it.' };
       case 'email_limit':
         return { ok: false, status: 429, code: 'email_limit', message: 'This email has reached the daily booking limit. Please contact us for larger plans.' };
+      case 'past':
+        return { ok: false, status: 409, code: 'past', message: 'That seating has already started. Please choose a later one.' };
       case 'busy':
         return { ok: false, status: 503, code: 'busy', message: 'We are very busy right now. Please try again in a few seconds.' };
     }

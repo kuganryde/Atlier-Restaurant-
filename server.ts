@@ -4,6 +4,7 @@ import path from 'path';
 import fs from 'fs';
 import { createServer as createViteServer } from 'vite';
 import { createApp } from './server/app.ts';
+import { startScheduler } from './server/bookingActions.ts';
 
 dotenv.config();
 
@@ -12,6 +13,7 @@ const isProd = process.env.NODE_ENV === 'production';
 
 async function start() {
   const app = createApp({ isProd });
+  startScheduler(); // reminders, auto-release of unreconfirmed seats, waitlist offers
 
   if (!isProd) {
     const vite = await createViteServer({ server: { middlewareMode: true }, appType: 'spa' });
