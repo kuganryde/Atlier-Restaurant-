@@ -3,6 +3,7 @@ import { initMotion } from './lib/motion.ts';
 import { Header } from './sections/Header.tsx';
 import { Hero } from './sections/Hero.tsx';
 import { Manifesto } from './sections/Manifesto.tsx';
+import { Traditions } from './sections/Traditions.tsx';
 import { Repertoire } from './sections/Repertoire.tsx';
 import { Menu } from './sections/Menu.tsx';
 import { Rituals } from './sections/Rituals.tsx';
@@ -23,6 +24,7 @@ export default function App() {
       <main id="main">
         <Hero />
         <Manifesto />
+        <Traditions />
         <Repertoire />
         <Menu />
         <Rituals />

@@ -67,3 +67,9 @@ Set `STAFF_PASSWORD` (12+ characters) in the environment to switch it on. Withou
 - **CSV export** per night (formula-injection safe) and a print-friendly layout.
 - **Daily service brief:** emailed to `MAIL_TO_RESERVATIONS` each service day from `STAFF_BRIEF_HOUR` (default 10:00 venue time), once per day.
 - **Security:** signed HttpOnly SameSite=Strict session cookie (12h, `Secure` in production), CSRF token on every action, constant-time password check, per-address and global sign-in limits, `no-store` and `noindex` headers, all guest text escaped. Attendance and notes are events in the same append-only log, so they survive restarts like everything else.
+
+## Indian craft elements and the menu book
+
+- **Motifs** (`src/components/motifs.tsx`): original SVGs, not borrowed artwork: lotus (padma) mandala, jali lattice, paisley, a torana-style border band, a kolam-style divider, and about 30 line-drawn spice icons. All are decorative, take colour from `currentColor`, and add no network requests.
+- **Traditions section** (`src/sections/Traditions.tsx`): *Atithi devo bhava*, the six tastes (shad rasa), an interactive masala dabba (seven spices) and six cooking disciplines (tadka, dum, tandoor, sil-batta, bhuna, ghee). Content lives in `src/shared/siteContent.ts`.
+- **Menu book** (`src/components/MenuBook.tsx`): the eleven courses as a 3D page-turning book (two pages on wide screens, one on phones). Arrow keys, buttons, course chips and swipe all turn pages; reduced-motion users get the pages without the turn; a "Read as a list" toggle gives the plain version. Dishes, spices and tastes are a draft that needs chef sign-off, and the Devanagari should be read once by a native speaker before launch.

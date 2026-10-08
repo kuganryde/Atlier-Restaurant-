@@ -4,6 +4,7 @@
   --font-sans: "Hanken Grotesk", system-ui, -apple-system, sans-serif;
   --font-serif: "Newsreader", Georgia, serif;
   --font-script: "Pinyon Script", cursive;
+  --font-deva: "Noto Serif Devanagari", "Tiro Devanagari Hindi", serif;
   --color-ink: #11100e;
   --color-ink-2: #15130f;
   --color-ink-3: #171513;
@@ -116,4 +117,32 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   .ember-field { display: none; }
+}
+
+/* ---------- Menu book (3D page turns) ---------- */
+@layer components {
+  .book { --pw: min(41vw, 430px); position: relative; width: calc(var(--pw) * 2); height: calc(var(--pw) * 1.34); margin-inline: auto; perspective: 2600px; transition: transform 1s cubic-bezier(.6, .05, .2, 1); }
+  .book.single { --pw: min(88vw, 380px); width: var(--pw); height: calc(var(--pw) * 1.5); }
+  .book.two-up[data-closed="true"] { transform: translateX(calc(var(--pw) * -.5)); }
+  .leaf, .page-base-r { position: absolute; top: 0; left: 50%; width: var(--pw); height: 100%; }
+  .book.single .leaf, .book.single .page-base-r { left: 0; }
+  .leaf { transform-origin: left center; transform-style: preserve-3d; will-change: transform; transition: transform .95s cubic-bezier(.65, .05, .25, 1), z-index 0s .475s; }
+  .leaf.flipped { transform: rotateY(-180deg); }
+  .face { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .face.back { transform: rotateY(180deg); }
+  .page-underlay-l { position: absolute; top: 0; left: 0; width: var(--pw); height: 100%; background: #14100d; border-radius: 6px 0 0 6px; box-shadow: -18px 22px 50px rgba(0,0,0,.55); }
+  .page-base-r { z-index: 0; box-shadow: 18px 22px 50px rgba(0,0,0,.5); border-radius: 0 6px 6px 0; overflow: hidden; }
+  .book.single .face, .book.single .page-base-r { border-radius: 6px; }
+  .book:not(.single) .leaf .face.front { border-radius: 0 6px 6px 0; box-shadow: 18px 22px 50px rgba(0,0,0,.4); }
+  .book:not(.single) .leaf .face.back { border-radius: 6px 0 0 6px; }
+  .page { background: linear-gradient(135deg, #1d1712, #14100d 70%); color: var(--color-body); }
+  .page.cover { background: radial-gradient(90% 70% at 50% 40%, #2c1f14, #130f0b 75%); }
+  .page-r::before, .page-l::before { content: ''; position: absolute; top: 0; bottom: 0; width: 14%; pointer-events: none; z-index: 1; }
+  .page-r::before { left: 0; background: linear-gradient(90deg, rgba(0,0,0,.5), transparent); }
+  .page-l::before { right: 0; background: linear-gradient(270deg, rgba(0,0,0,.5), transparent); }
+  .shade { position: absolute; inset: 0; pointer-events: none; opacity: 0; background: linear-gradient(90deg, rgba(0,0,0,.55), transparent 70%); transition: opacity .95s ease; }
+  .leaf.flipped .face.front .shade { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .leaf, .book, .shade { transition-duration: .01ms !important; }
 }

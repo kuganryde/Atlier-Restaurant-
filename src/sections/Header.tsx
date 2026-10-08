@@ -5,6 +5,7 @@ const LINKS = [
   { href: '#menu', label: 'Menu' },
   { href: '#repertoire', label: 'Experience' },
   { href: '#philosophy', label: 'Philosophy' },
+  { href: '#traditions', label: 'Traditions' },
   { href: '#reserve', label: 'Reservations' },
 ];
 
