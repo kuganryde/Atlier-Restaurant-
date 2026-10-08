@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Atelier Ochre Reservation System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,300;0,6..72,400;0,6..72,500;1,6..72,300;1,6..72,400&display=swap" rel="stylesheet">
+<style>
+@page{size:A4;margin:0}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:210mm;height:297mm;background:#11100e}
+body{font-family:'Hanken Grotesk','Helvetica Neue',Arial,sans-serif;color:#d8d1c5;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.page{position:relative;width:210mm;height:297mm;overflow:hidden;background:#11100e;display:flex;flex-direction:column}
+.serif{font-family:'Newsreader',Georgia,serif}
+.eyebrow{font-size:6.6pt;letter-spacing:.3em;text-transform:uppercase;color:#e3a867;font-weight:600}
+.pad{padding-left:13mm;padding-right:13mm}
+
+/* hero */
+.hero{position:relative;height:66mm;overflow:hidden;border-bottom:1px solid #5a4a33}
+.hero img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 38%;opacity:.55}
+.hero::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(17,16,14,.55) 0%,rgba(17,16,14,.35) 40%,rgba(17,16,14,.97) 100%),radial-gradient(60% 90% at 0% 100%,rgba(17,16,14,.9),rgba(17,16,14,0) 70%)}
+.hero-in{position:relative;z-index:2;height:100%;display:flex;flex-direction:column;justify-content:space-between;padding:9mm 13mm 7mm}
+.top{display:flex;justify-content:space-between;align-items:center}
+.brand{font-family:'Newsreader',Georgia,serif;font-weight:300;font-size:15pt;letter-spacing:.2em;text-transform:uppercase;color:#f3efe6}.brand b{color:#d9954a;font-weight:300}
+.tag{font-size:6.2pt;letter-spacing:.24em;text-transform:uppercase;color:#e3a867;border:1px solid #b87f3e;padding:1.6mm 3.4mm;border-radius:99px;background:rgba(17,16,14,.55)}
+h1{font-family:'Newsreader',Georgia,serif;font-weight:300;font-size:30pt;line-height:1.02;letter-spacing:-.02em;color:#f8f3e9;margin-top:2mm}
+h1 em{font-style:italic;color:#e3a867}
+.lede{font-size:8.6pt;line-height:1.5;font-weight:300;color:#d8d1c5;max-width:136mm;margin-top:2.4mm}
+
+/* stats */
+.stats{display:grid;grid-template-columns:repeat(4,1fr);border-bottom:1px solid #2a2520}
+.stat{padding:5mm 4.5mm 4.6mm;border-left:1px solid #2a2520}
+.stat:first-child{border-left:0;padding-left:13mm}.stat:last-child{padding-right:13mm}
+.num{font-family:'Newsreader',Georgia,serif;font-weight:300;font-size:25pt;line-height:1;color:#e3a867;letter-spacing:-.02em}
+.stat p{font-size:7pt;line-height:1.42;margin-top:1.6mm;color:#c9c1b4}
+.stat strong{color:#f3efe6;font-weight:500}
+
+/* lifecycle */
+.life{padding:4.6mm 13mm 4.4mm;background:#15130f;border-bottom:1px solid #2a2520}
+.life-h{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:3.2mm}
+.life-h h2{font-family:'Newsreader',Georgia,serif;font-weight:400;font-size:12pt;color:#f3efe6}
+.steps{display:grid;grid-template-columns:repeat(6,1fr);position:relative}
+.steps::before{content:'';position:absolute;left:3mm;right:3mm;top:2.1mm;height:1px;background:#5a4a33}
+.step{position:relative;text-align:left;padding-right:2mm}
+.dot{position:relative;width:4.2mm;height:4.2mm;border-radius:50%;background:#11100e;border:1.4px solid #d9954a;margin-bottom:1.8mm}
+.step:last-child .dot{background:#d9954a}
+.step b{display:block;font-size:6.9pt;font-weight:600;color:#f3efe6;letter-spacing:.02em}
+.step span{display:block;font-size:6.4pt;line-height:1.38;color:#a39b8e;margin-top:.6mm}
+.when{font-size:5.8pt;letter-spacing:.18em;text-transform:uppercase;color:#e3a867;display:block;margin-bottom:.4mm}
+
+/* pillars */
+.pillars{display:grid;grid-template-columns:repeat(3,1fr);gap:0;border-bottom:1px solid #2a2520}
+.pillar{padding:5mm 5mm 4.6mm;border-left:1px solid #2a2520}
+.pillar:first-child{border-left:0;padding-left:13mm}.pillar:last-child{padding-right:13mm}
+.pillar h3{font-family:'Newsreader',Georgia,serif;font-weight:400;font-size:12.6pt;line-height:1.12;color:#f3efe6;margin:1.2mm 0 2mm}
+.pillar ul{list-style:none}
+.pillar li{position:relative;padding-left:3.4mm;font-size:7.1pt;line-height:1.44;margin-bottom:1.15mm;color:#cfc8bb}
+.pillar li::before{content:'';position:absolute;left:0;top:1.35mm;width:1.3mm;height:1.3mm;background:#d9954a;transform:rotate(45deg)}
+.pillar li b{color:#f3efe6;font-weight:500}
+
+/* edge table */
+.edge{padding:4.8mm 13mm 4.2mm;display:grid;grid-template-columns:1.55fr 1fr;gap:9mm;border-bottom:1px solid #2a2520}
+.edge h2{font-family:'Newsreader',Georgia,serif;font-weight:400;font-size:12pt;color:#f3efe6;margin:1mm 0 2.4mm}
+table{width:100%;border-collapse:collapse;font-size:7.2pt}
+th{font-size:5.9pt;letter-spacing:.16em;text-transform:uppercase;font-weight:500;color:#a39b8e;text-align:left;padding:0 0 1.4mm}
+th.us{color:#e3a867}
+td{padding:1.55mm 0;border-top:1px solid #2a2520;vertical-align:middle;color:#cfc8bb}
+td.k{color:#f3efe6}
+td.b{color:#8f877b;width:30%}
+td.u{color:#e3c9a0;width:22%;font-weight:500}
+.tick{display:inline-block;width:2.6mm;height:2.6mm;border-radius:50%;background:#d9954a;vertical-align:-.35mm;margin-right:1.2mm;position:relative}
+.tick::after{content:'';position:absolute;left:.75mm;top:.5mm;width:.9mm;height:1.35mm;border:solid #1a1109;border-width:0 .35mm .35mm 0;transform:rotate(40deg)}
+.next{background:#171513;border:1px solid #3a332b;padding:3.4mm 4mm;align-self:start;margin-top:5.4mm}
+.next h4{font-size:6.2pt;letter-spacing:.22em;text-transform:uppercase;color:#e3a867;font-weight:600;margin-bottom:1.8mm}
+.next li{list-style:none;font-size:7.1pt;line-height:1.42;margin-bottom:1.4mm;color:#cfc8bb;padding-left:3mm;position:relative}
+.next li::before{content:'';position:absolute;left:0;top:1.4mm;width:1.3mm;height:1.3mm;border:1px solid #d9954a;transform:rotate(45deg)}
+.next li b{color:#f3efe6;font-weight:500}
+.next p{font-size:6.2pt;color:#8f877b;margin-top:1.4mm;line-height:1.4}
+
+/* footer */
+.cta{flex:1;display:grid;grid-template-columns:auto 1fr auto;gap:7mm;align-items:center;padding:0 13mm;background:linear-gradient(180deg,#15130f,#1b1511);position:relative}
+.cta::before{content:'';position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,#b87f3e,#e3a867,#b87f3e)}
+.qr{width:21mm;height:21mm;padding:1.8mm;background:#f3efe6;border-radius:1mm}
+.qr svg{width:100%;height:100%;display:block}
+.cta h2{font-family:'Newsreader',Georgia,serif;font-weight:300;font-size:16pt;line-height:1.05;color:#f8f3e9}
+.cta h2 em{color:#e3a867}
+.cta .url{font-size:8pt;color:#e3c9a0;margin-top:1.4mm;font-weight:500}
+.cta .sub{font-size:6.6pt;color:#a39b8e;margin-top:.8mm}
+.who{text-align:right;font-size:6.8pt;line-height:1.6;color:#cfc8bb}
+.who b{display:block;font-family:'Newsreader',Georgia,serif;font-weight:400;font-size:9.4pt;letter-spacing:.12em;color:#f3efe6;text-transform:uppercase;margin-bottom:.6mm}
+.who span{color:#e3c9a0}
+.fine{padding:2.2mm 13mm 3mm;font-size:5.8pt;line-height:1.45;color:#a39b8e;background:#1b1511}
+</style></head>
+<body><div class="page">
+
+<section class="hero">
+  <img src="../../public/images/langoustine.jpg" alt="">
+  <div class="hero-in">
+    <div class="top"><div class="brand">Atelier <b>Ochre</b></div><div class="tag">The Reservation System</div></div>
+    <div>
+      <h1>Every seat filled.<br><em>Every guest delighted.</em></h1>
+      <p class="lede">Built for a 14-seat tasting counter, where one empty chair is a real loss, this reservation and guest-experience system books, reminds, rebooks and answers guests in the look and feel of the restaurant, while the kitchen cooks.</p>
+    </div>
+  </div>
+</section>
+
+<section class="stats">
+  <div class="stat"><div class="num">0</div><p><strong>Seats oversold.</strong> 3,000 simultaneous booking attempts: exactly 14 seats sold, in about 2 seconds.*</p></div>
+  <div class="stat"><div class="num">48h</div><p><strong>Automatic reconfirmation.</strong> Unconfirmed seats are released at 24h and offered to the waitlist.</p></div>
+  <div class="stat"><div class="num">24/7</div><p><strong>AI concierge</strong> that knows the menu, suggests alternatives and books, only after the guest says yes.</p></div>
+  <div class="stat"><div class="num">67</div><p><strong>Automated tests</strong> guard bookings, waitlist, reminders and the AI&rsquo;s safety rules.</p></div>
+</section>
+
+<section class="life">
+  <div class="life-h"><h2>The loop that protects every seat</h2><span class="eyebrow">Fully automatic</span></div>
+  <div class="steps">
+    <div class="step"><div class="dot"></div><span class="when">On booking</span><b>Branded confirmation</b><span>Calendar file, change or cancel link</span></div>
+    <div class="step"><div class="dot"></div><span class="when">48 hours before</span><b>Reconfirm</b><span>One tap from the guest</span></div>
+    <div class="step"><div class="dot"></div><span class="when">30 hours before</span><b>Final nudge</b><span>Only if still unanswered</span></div>
+    <div class="step"><div class="dot"></div><span class="when">24 hours before</span><b>Seat released</b><span>Unconfirmed seats go back on sale</span></div>
+    <div class="step"><div class="dot"></div><span class="when">Instantly</span><b>Waitlist offer</b><span>Seats held for 30 minutes, first in line</span></div>
+    <div class="step"><div class="dot"></div><span class="when">Result</span><b>Seat filled</b><span>Confirmed, with reminders</span></div>
+  </div>
+</section>
+
+<section class="pillars">
+  <div class="pillar"><p class="eyebrow">Protect revenue</p><h3>No-shows chased, cancellations refilled</h3><ul>
+    <li><b>Reminders that work:</b> reconfirm requests and a day-of note, sent once, never twice.</li>
+    <li><b>Waitlist that holds seats:</b> offers reserve the seats, so nobody can take them mid-reply.</li>
+    <li><b>No seat hoarding:</b> one guest, one seat per seating, with daily limits per email.</li>
+    <li><b>Real-time truth:</b> seats left are always exact, by night and seating.</li></ul></div>
+  <div class="pillar"><p class="eyebrow">Delight guests</p><h3>Luxury from first click to last course</h3><ul>
+    <li><b>Emails in the house style:</b> dark, gilded, typeset like the menu, in every inbox.</li>
+    <li><b>Self-service:</b> change, cancel or reconfirm from a link. No account, no phone call.</li>
+    <li><b>An AI host</b> that answers about courses, dietary needs and hours, in the guest&rsquo;s language.</li>
+    <li><b>Calendar-ready:</b> an .ics file and Google link, in Malaysia time.</li></ul></div>
+  <div class="pillar"><p class="eyebrow">Stay in control</p><h3>Built to survive launch day, and to be trusted</h3><ul>
+    <li><b>Stampede-proof:</b> load shedding, layered rate limits and bounded queues keep the site up.</li>
+    <li><b>AI with guardrails:</b> every booking is re-checked by the server; single-use, expiring confirmations.</li>
+    <li><b>Privacy by design:</b> explicit consent, signed links, spam traps, one-click unsubscribe.</li>
+    <li><b>Lean to run:</b> one small server and an email service.</li></ul></div>
+</section>
+
+<section class="edge">
+  <div>
+    <p class="eyebrow">The edge</p><h2>Why it beats a basic booking form</h2>
+    <table>
+      <tr><th></th><th>Basic form</th><th class="us">Ochre system</th></tr>
+      <tr><td class="k">Answers questions and books, 24/7</td><td class="b">Phone and inbox</td><td class="u"><i class="tick"></i>AI concierge</td></tr>
+      <tr><td class="k">Refills cancelled seats automatically</td><td class="b">Manual</td><td class="u"><i class="tick"></i>Held waitlist</td></tr>
+      <tr><td class="k">Chases and releases unconfirmed seats</td><td class="b">None</td><td class="u"><i class="tick"></i>48h / 24h</td></tr>
+      <tr><td class="k">Holds up under a booking rush</td><td class="b">Unproven</td><td class="u"><i class="tick"></i>3,000 at once*</td></tr>
+      <tr><td class="k">Guest changes or cancels alone</td><td class="b">Call the venue</td><td class="u"><i class="tick"></i>Signed link</td></tr>
+      <tr><td class="k">Emails that feel like the restaurant</td><td class="b">Plain text</td><td class="u"><i class="tick"></i>Gilded, branded</td></tr>
+    </table>
+  </div>
+  <div class="next">
+    <h4>Coming next</h4>
+    <ul>
+      <li><b>Staff dashboard</b> and a daily service brief: covers, allergies, occasions.</li>
+      <li><b>Card deposits</b> for tasting menus, the strongest no-show deterrent.</li>
+      <li><b>WhatsApp concierge,</b> where Malaysian guests already are.</li>
+    </ul>
+    <p>Roadmap items are not yet built.</p>
+  </div>
+</section>
+
+<section class="cta">
+  <div class="qr"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 29 29" shape-rendering="crispEdges" class="segno"><path class="qrline" stroke="#11100e" stroke-width="1" d="M0 0.5h7m2 0h2m3 0h1m2 0h3m2 0h7m-29 1h1m5 0h1m3 0h2m4 0h1m1 0h1m3 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m2 0h1m1 0h1m2 0h2m1 0h1m1 0h2m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h3m1 0h1m4 0h1m3 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m2 0h1m1 0h2m4 0h2m1 0h1m1 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m1 0h1m1 0h3m2 0h1m1 0h3m2 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-20 1h1m1 0h1m1 0h1m1 0h3m2 0h1m-21 1h1m2 0h1m1 0h2m1 0h1m1 0h3m1 0h1m1 0h1m4 0h1m1 0h1m-24 1h1m1 0h1m2 0h1m1 0h1m2 0h4m1 0h1m1 0h2m1 0h3m2 0h1m2 0h1m-29 1h8m1 0h2m2 0h2m1 0h5m1 0h1m1 0h4m-26 1h1m1 0h1m2 0h2m1 0h1m2 0h1m1 0h2m3 0h1m2 0h2m1 0h2m-28 1h1m1 0h1m3 0h7m1 0h4m3 0h2m2 0h1m1 0h2m-29 1h1m3 0h1m6 0h4m2 0h1m1 0h3m-22 1h1m1 0h2m2 0h5m1 0h3m2 0h1m3 0h2m1 0h5m-25 1h1m4 0h2m5 0h4m5 0h1m1 0h1m-28 1h2m3 0h3m1 0h2m2 0h1m1 0h1m1 0h1m2 0h2m5 0h1m-27 1h2m1 0h2m1 0h1m1 0h1m1 0h1m1 0h2m1 0h2m4 0h2m1 0h1m2 0h1m-29 1h1m1 0h3m1 0h4m1 0h1m2 0h1m2 0h1m4 0h1m1 0h1m2 0h2m-24 1h1m2 0h5m1 0h1m1 0h2m1 0h1m1 0h1m5 0h2m-29 1h1m1 0h3m1 0h1m1 0h2m2 0h1m3 0h1m3 0h5m1 0h1m-19 1h1m1 0h1m1 0h1m1 0h1m1 0h2m1 0h2m3 0h1m1 0h3m-29 1h7m2 0h2m1 0h1m7 0h1m1 0h1m1 0h1m2 0h1m-28 1h1m5 0h1m1 0h3m1 0h1m1 0h1m1 0h1m3 0h1m3 0h5m-29 1h1m1 0h3m1 0h1m3 0h1m1 0h1m2 0h3m2 0h5m3 0h1m-29 1h1m1 0h3m1 0h1m1 0h3m1 0h2m2 0h2m1 0h4m1 0h4m-28 1h1m1 0h3m1 0h1m4 0h2m3 0h2m1 0h2m3 0h3m1 0h1m-29 1h1m5 0h1m2 0h1m1 0h1m5 0h4m1 0h1m4 0h1m-28 1h7m1 0h1m4 0h2m1 0h2m2 0h2m2 0h2m1 0h1"/></svg></div>
+  <div><h2>See it <em>live</em>, then let&rsquo;s fill your room.</h2><div class="url">atelier-ochre.onrender.com</div><div class="sub">Scan to open the working demo. Try booking, the waitlist and the concierge.</div></div>
+  <div class="who"><b>Rydetech Global Enterprise</b><span>+0107697120</span><br>rydetechwizsolutions@proton.me<br>rydetechglobal.com</div>
+</section>
+<div class="fine">*Measured in automated testing on a small cloud container with the system&rsquo;s default limits; production results depend on hosting. The AI concierge uses DeepSeek: details guests type into the chat are processed by that provider. Demo restaurant details are illustrative.</div>
+
+</div></body></html>
