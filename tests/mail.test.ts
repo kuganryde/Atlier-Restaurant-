@@ -7,6 +7,8 @@ import type { AddressInfo } from 'net';
 
 process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'ochre-mail-'));
 process.env.RESEND_API_KEY = 're_test_key';
+process.env.MAIL_RATE_PER_SEC = '1000'; // the real queue paces sends; tests need not wait for it
+process.env.MAIL_RETRY_BASE_MS = '5';
 const { createApp } = await import('../server/app.ts');
 const { upcomingOpenDates, todayLocal } = await import('../src/shared/booking.ts');
 
@@ -64,9 +66,12 @@ test('inquiry goes to events with reply-to; Resend failure does not fail the req
   assert.equal(sent[0].body.to, 'events@atelierochre.com');
   assert.equal(sent[0].body.reply_to, 'g@example.com');
 
+  process.env.MAIL_MAX_TRIES = '1'; // no retries here, so a leftover retry cannot leak into later tests
   globalThis.fetch = (async (url: any, init: any) => String(url).startsWith('https://api.resend.com') ? new Response('boom', { status: 500 }) : realFetch(url, init)) as typeof fetch;
   const still = await post('/api/inquiries', { name: 'Grace', email: 'g@example.com', message: 'Second enquiry for the salon' });
   assert.equal(still.status, 201);
+  await settle();
+  delete process.env.MAIL_MAX_TRIES;
 });
 
 test('welcome email carries a working signed unsubscribe link and one-click headers', async () => {

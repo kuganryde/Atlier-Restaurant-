@@ -8,6 +8,7 @@ import {
   type ReservationRecord,
   type Seating,
 } from '../src/shared/booking.ts';
+import { cfgInt } from './limits.ts';
 
 // Append-only JSONL files. Fine for a single-instance restaurant site; swap for
 // Postgres/Supabase behind the same interface when running multiple instances.
@@ -55,12 +56,23 @@ function serial<T>(fn: () => T): Promise<T> {
   return next as Promise<T>;
 }
 
+// In-memory indexes make every booking check O(1) instead of re-reading the whole file, so
+// thousands of simultaneous attempts cost microseconds each. The JSONL file stays the durable
+// source of truth and the indexes are rebuilt from it at startup.
+const seatIndex = new Map<string, number>(); // "date|seating" -> seats taken
+const byEmail = new Map<string, ReservationRecord[]>();
+
+const seatKey = (date: string, seating: string) => `${date}|${seating}`;
+function indexRecord(r: ReservationRecord) {
+  seatIndex.set(seatKey(r.date, r.seating), (seatIndex.get(seatKey(r.date, r.seating)) ?? 0) + r.party);
+  const list = byEmail.get(r.email) ?? [];
+  list.push(r);
+  byEmail.set(r.email, list);
+}
+for (const r of readLines<ReservationRecord>(RES_FILE)) indexRecord(r);
+
 export function seatsTaken(date: string): Record<Seating, number> {
-  const out = Object.fromEntries(SEATINGS.map((s) => [s, 0])) as Record<Seating, number>;
-  for (const r of readLines<ReservationRecord>(RES_FILE)) {
-    if (r.date === date && r.seating in out) out[r.seating] += r.party;
-  }
-  return out;
+  return Object.fromEntries(SEATINGS.map((s) => [s, seatIndex.get(seatKey(date, s)) ?? 0])) as Record<Seating, number>;
 }
 
 export function availability(date: string) {
@@ -71,22 +83,48 @@ export function availability(date: string) {
   }));
 }
 
+export const reservationCount = () => [...byEmail.values()].reduce((n, l) => n + l.length, 0);
+
 export type BookResult =
   | { ok: true; record: ReservationRecord }
-  | { ok: false; reason: 'full'; seatsLeft: number };
+  | { ok: false; reason: 'full'; seatsLeft: number }
+  | { ok: false; reason: 'duplicate'; record: ReservationRecord }
+  | { ok: false; reason: 'email_limit' }
+  | { ok: false; reason: 'busy' };
+
+// Bound the backlog: past this many waiting writes we refuse (503) instead of growing memory.
+const MAX_PENDING = cfgInt('BOOKING_MAX_PENDING', 500);
+// One email cannot hoard seats: at most this many bookings per rolling 24 hours.
+const MAX_PER_EMAIL_DAY = cfgInt('BOOKING_MAX_PER_EMAIL_DAY', 3);
+let pending = 0;
 
 export function book(input: ReservationInput): Promise<BookResult> {
+  if (pending >= MAX_PENDING) return Promise.resolve({ ok: false, reason: 'busy' });
+  pending++;
   return serial<BookResult>(() => {
-    const left = SEATS_PER_SEATING - seatsTaken(input.date)[input.seating];
-    if (input.party > left) return { ok: false, reason: 'full', seatsLeft: Math.max(0, left) };
-    const { website: _w, consent: _c, ...rest } = input;
-    const record: ReservationRecord = {
-      ...rest,
-      id: 'AO-' + crypto.randomBytes(4).toString('hex').toUpperCase(),
-      createdAt: new Date().toISOString(),
-    };
-    append(RES_FILE, record);
-    return { ok: true, record };
+    try {
+      const mine = byEmail.get(input.email) ?? [];
+      // Same guest, same night and seating: return the booking they already have (idempotent retry).
+      const dupe = mine.find((r) => r.date === input.date && r.seating === input.seating);
+      if (dupe) return { ok: false, reason: 'duplicate', record: dupe };
+      const dayAgo = Date.now() - 24 * 3600 * 1000;
+      if (mine.filter((r) => Date.parse(r.createdAt) > dayAgo).length >= MAX_PER_EMAIL_DAY) {
+        return { ok: false, reason: 'email_limit' };
+      }
+      const left = SEATS_PER_SEATING - (seatIndex.get(seatKey(input.date, input.seating)) ?? 0);
+      if (input.party > left) return { ok: false, reason: 'full', seatsLeft: Math.max(0, left) };
+      const { website: _w, consent: _c, ...rest } = input;
+      const record: ReservationRecord = {
+        ...rest,
+        id: 'AO-' + crypto.randomBytes(4).toString('hex').toUpperCase(),
+        createdAt: new Date().toISOString(),
+      };
+      append(RES_FILE, record); // durable first, then the index: a crash never shows a seat that was not saved
+      indexRecord(record);
+      return { ok: true, record };
+    } finally {
+      pending--;
+    }
   });
 }
 

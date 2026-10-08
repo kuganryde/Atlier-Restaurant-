@@ -80,7 +80,9 @@ body {
   100% { transform: translate(var(--dx, 0), var(--rise, -760px)) scale(0.2); opacity: 0; }
 }
 
-/* Button sheen on hover */
+/* Button sheen on hover. In the components layer so utilities like `fixed` still win over `position: relative`
+   (unlayered CSS beats every Tailwind utility, which had pinned the chat button into the page flow). */
+@layer components {
 .btn-ochre { position: relative; overflow: hidden; }
 .btn-ochre::after {
   content: '';
@@ -92,6 +94,8 @@ body {
   pointer-events: none;
 }
 .btn-ochre:hover::after { transform: translateX(130%); }
+
+}
 
 .marquee-track:hover { animation-play-state: paused; }
 

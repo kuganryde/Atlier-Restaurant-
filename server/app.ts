@@ -1,5 +1,4 @@
-import express, { type NextFunction, type Request, type Response } from 'express';
-import { GoogleGenAI } from '@google/genai';
+import express, { type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import {
   MAX_ADVANCE_DAYS,
   addDays,
@@ -8,27 +7,14 @@ import {
   validateEmail,
   validateReservation,
 } from '../src/shared/booking.ts';
-import { VENUE, addressLine } from '../src/shared/venue.ts';
 import * as store from './store.ts';
+import { createReservation } from './bookingService.ts';
+import { AiUnavailable, runAgent, type ChatTurn } from './agent/agent.ts';
+import { aiEnabled } from './agent/deepseek.ts';
+import { cleanText } from './agent/guardrails.ts';
+import { globalLimit, loadShed, rateLimit, cfgInt } from './limits.ts';
 import { inquiryMail, newsletterMail, reservationMails, send } from './mail.ts';
 import { confirmPage, donePage, invalidPage, unsubscribeUrl, verifyToken } from './unsubscribe.ts';
-
-/** Tiny fixed-window limiter per IP. Use a shared store (Redis) if you scale past one instance. */
-function rateLimit(max: number, windowMs = 60_000) {
-  const hits = new Map<string, { n: number; reset: number }>();
-  return (req: Request, res: Response, next: NextFunction) => {
-    const now = Date.now();
-    const key = req.ip || 'unknown';
-    const h = hits.get(key);
-    if (!h || h.reset < now) hits.set(key, { n: 1, reset: now + windowMs });
-    else if (++h.n > max) {
-      res.setHeader('Retry-After', String(Math.ceil((h.reset - now) / 1000)));
-      return res.status(429).json({ error: 'Too many requests. Please try again shortly.' });
-    }
-    if (hits.size > 5000) for (const [k, v] of hits) if (v.reset < now) hits.delete(k);
-    next();
-  };
-}
 
 function securityHeaders(isProd: boolean) {
   return (_req: Request, res: Response, next: NextFunction) => {
@@ -58,50 +44,44 @@ function securityHeaders(isProd: boolean) {
   };
 }
 
-const CONCIERGE_PROMPT = `You are the concierge of Atelier Ochre, a modern Indian fine-dining restaurant: contemporary technique applied to India's regional cuisines, with artisan produce, stone-ground spices, a clay-oven hearth and living fermentation.
-Known facts (do not invent anything beyond these; if unsure, say so and point the guest to reservations@atelierochre.com):
-- Address: ${addressLine()}, ${VENUE.country}.${VENUE.phone ? ` Phone ${VENUE.phone}.` : ''} Times are Malaysia time (${VENUE.timeZoneLabel}).
-- Service: Wednesday to Sunday, dinner 17:30 to 23:30 (seatings 17:30 and 20:45). Closed Monday and Tuesday.
-- 14 counter seats around the hearth. Bookings open up to 60 days ahead.
-- Experiences: the 11-Course Signature Tasting, the 11-Course Vegetarian Tasting and the Cellar Reserve Pairing. Vegetarian, vegan and allergen-aware menus are available on request; never promise allergen safety.
-- The menu is a journey through regional Indian kitchens (Konkan, Mumbai, Awadh, Chettinad, Lucknow, Karnataka, Kerala, Punjab, Delhi, Rajasthan, Kolkata) and changes with the season.
-- Private dining and group buyouts: events@atelierochre.com.
-- Head Sommelier: Jean-Laurent Morel. Current sommelier's selection: 2018 vintage 'La Saignée' (crushed flint, smoked plum, dried rowanberry).
-Do not quote prices, confirm bookings or promise allergen safety; direct guests to the booking form or the team for those.
-Be warm, concise (under 120 words) and plain-spoken.`;
-
-interface ChatMsg {
-  role: 'user' | 'model';
-  content: string;
-}
-
-function sanitiseMessages(raw: unknown): ChatMsg[] | null {
+/** Chat history from the browser is untrusted: roles whitelisted, text cleaned and capped. */
+function sanitiseTurns(raw: unknown): ChatTurn[] | null {
   if (!Array.isArray(raw) || raw.length === 0) return null;
-  const msgs = raw.slice(-12).map((m) => {
+  const turns = raw.slice(-12).map((m): ChatTurn => {
     const o = (m ?? {}) as Record<string, unknown>;
-    return {
-      role: o.role === 'user' ? ('user' as const) : ('model' as const),
-      content: typeof o.content === 'string' ? o.content.slice(0, 1000) : '',
-    };
+    return { role: o.role === 'user' ? 'user' : 'assistant', content: cleanText(o.content, 1000) };
   });
-  if (msgs.some((m) => !m.content.trim()) || msgs[msgs.length - 1].role !== 'user') return null;
-  return msgs;
+  if (turns.some((t) => !t.content) || turns[turns.length - 1].role !== 'user') return null;
+  return turns;
 }
 
 export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
+  // Shed load first: past this many in-flight requests we answer 503 immediately instead of queueing.
+  app.use(loadShed(cfgInt('MAX_IN_FLIGHT', 400)));
   app.use(securityHeaders(isProd));
   app.use(express.json({ limit: '16kb' }));
   app.use(express.urlencoded({ extended: false, limit: '2kb' }));
 
-  const ai = process.env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }) : null;
+  // Every /api call: generous per-IP ceiling against floods; stricter route limits below.
+  app.use('/api', rateLimit([240, 60_000]));
+
+  const reservationLimits: RequestHandler[] = [
+    // One shared budget for the whole site protects the email provider and disk during a stampede.
+    globalLimit(cfgInt('BOOKINGS_PER_MIN', 600), 60_000, 'Reservations are very busy right now. Please try again in a minute.'),
+    rateLimit([8, 60_000], [30, 3_600_000]),
+  ];
+  const chatLimits: RequestHandler[] = [
+    globalLimit(cfgInt('AI_CHATS_PER_HOUR', 3000), 3_600_000, 'The concierge is very busy right now. Please use the booking form or try again shortly.'),
+    rateLimit([12, 60_000], [120, 3_600_000]),
+  ];
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
 
   // Seats left per seating for a date.
-  app.get('/api/availability', rateLimit(60), (req, res) => {
+  app.get('/api/availability', rateLimit([60, 60_000]), (req, res) => {
     const date = String(req.query.date ?? '');
     const today = todayLocal();
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date < today || date > addDays(today, MAX_ADVANCE_DAYS) || !isOpenDay(date)) {
@@ -110,34 +90,18 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
     res.json({ date, seatings: store.availability(date) });
   });
 
-  app.post('/api/reservations', rateLimit(8), async (req, res) => {
+  app.post('/api/reservations', reservationLimits, async (req: Request, res: Response) => {
     // Honeypot: real guests never fill this hidden field. Pretend success to bots.
     if (req.body && typeof req.body.website === 'string' && req.body.website.trim()) {
       return res.status(201).json({ id: 'AO-00000000' });
     }
-    const v = validateReservation(req.body);
-    if (!v.ok) return res.status(422).json({ error: 'Please check the highlighted fields.', fields: v.errors });
-    try {
-      const result = await store.book(v.value);
-      if (!result.ok) {
-        return res.status(409).json({
-          error:
-            result.seatsLeft > 0
-              ? `Only ${result.seatsLeft} seat${result.seatsLeft === 1 ? '' : 's'} left at that seating.`
-              : 'That seating is fully booked. Please choose another.',
-        });
-      }
-      // Best-effort email; the booking is already stored, so never await or fail on it.
-      for (const m of reservationMails(result.record)) void send(m);
-      console.log(`[reservation] ${result.record.id} ${result.record.date} ${result.record.seating} x${result.record.party}`);
-      res.status(201).json({ id: result.record.id });
-    } catch (err) {
-      console.error('reservation failed', err);
-      res.status(500).json({ error: 'We could not save your reservation. Please email reservations@atelierochre.com.' });
-    }
+    const out = await createReservation(req.body, 'form');
+    if (out.ok) return res.status(201).json({ id: out.record.id });
+    if (out.status === 503) res.setHeader('Retry-After', '5');
+    res.status(out.status).json({ error: out.message, ...(out.fields ? { fields: out.fields } : {}) });
   });
 
-  app.post('/api/newsletter', rateLimit(6), async (req, res) => {
+  app.post('/api/newsletter', rateLimit([6, 60_000], [20, 3_600_000]), async (req, res) => {
     if (req.body && typeof req.body.website === 'string' && req.body.website.trim()) return res.status(201).json({ ok: true });
     const email = validateEmail(req.body?.email);
     if (!email) return res.status(422).json({ error: 'Enter a valid email address.' });
@@ -153,12 +117,12 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
   });
 
   // Unsubscribe: GET shows a confirm page, POST performs it (also serves RFC 8058 one-click from mail clients).
-  app.get('/unsubscribe', rateLimit(30), (req, res) => {
+  app.get('/unsubscribe', rateLimit([30, 60_000]), (req, res) => {
     const e = String(req.query.e ?? '').toLowerCase();
     const t = String(req.query.t ?? '');
     res.type('html').status(verifyToken(e, t) ? 200 : 400).send(verifyToken(e, t) ? confirmPage(e, t) : invalidPage());
   });
-  app.post('/unsubscribe', rateLimit(30), async (req, res) => {
+  app.post('/unsubscribe', rateLimit([30, 60_000]), async (req, res) => {
     const e = String(req.body?.e ?? req.query.e ?? '').toLowerCase();
     const t = String(req.body?.t ?? req.query.t ?? '');
     if (!verifyToken(e, t)) return res.type('html').status(400).send(invalidPage());
@@ -171,7 +135,7 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
     }
   });
 
-  app.post('/api/inquiries', rateLimit(4), async (req, res) => {
+  app.post('/api/inquiries', rateLimit([4, 60_000], [20, 3_600_000]), async (req, res) => {
     if (req.body && typeof req.body.website === 'string' && req.body.website.trim()) return res.status(201).json({ ok: true });
     const name = String(req.body?.name ?? '').trim().slice(0, 80);
     const email = validateEmail(req.body?.email);
@@ -189,22 +153,19 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
     }
   });
 
-  app.post('/api/chat', rateLimit(15), async (req, res) => {
-    const messages = sanitiseMessages(req.body?.messages);
-    if (!messages) return res.status(400).json({ error: 'Send a message to the concierge.' });
-    if (!ai) {
-      return res.status(503).json({ error: 'The concierge is offline. Please email reservations@atelierochre.com.' });
+  app.post('/api/chat', chatLimits, async (req: Request, res: Response) => {
+    const turns = sanitiseTurns(req.body?.messages);
+    if (!turns) return res.status(400).json({ error: 'Send a message to the concierge.' });
+    if (!aiEnabled()) {
+      return res.status(503).json({ error: 'The concierge is offline. Please use the booking form or email reservations@atelierochre.com.' });
     }
+    const pending = typeof req.body?.pending === 'string' ? req.body.pending.slice(0, 2000) : null;
     try {
-      const response = await ai.models.generateContent({
-        model: process.env.GEMINI_MODEL || 'gemini-2.5-flash',
-        contents: messages.map((m) => ({ role: m.role, parts: [{ text: m.content }] })),
-        config: { systemInstruction: CONCIERGE_PROMPT, maxOutputTokens: 400 },
-      });
-      res.json({ text: response.text || '' });
+      res.json(await runAgent(turns, pending, req.ip || 'unknown'));
     } catch (err) {
-      console.error('chat failed', err instanceof Error ? err.message : err);
-      res.status(502).json({ error: 'The concierge could not answer just now. Please try again.' });
+      if (!(err instanceof AiUnavailable)) console.error('chat failed', err instanceof Error ? err.message : err);
+      // Graceful degradation: the site and the booking form keep working when the AI does not.
+      res.status(503).json({ error: 'The concierge is resting for a moment. Please use the booking form, or try again shortly.' });
     }
   });
 

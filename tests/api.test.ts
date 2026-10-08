@@ -16,7 +16,9 @@ after(() => { server.close(); fs.rmSync(process.env.DATA_DIR!, { recursive: true
 const post = (url: string, body: unknown) =>
   fetch(base + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const date = upcomingOpenDates(todayLocal(), 3)[2];
-const res = (over = {}) => ({ date, seating: '17:30', party: 2, experience: '11-Course Signature Tasting', name: 'Ada', email: 'ada@example.com', consent: true, ...over });
+let n = 0;
+// Distinct guests: one email can only hold one booking per seating (that is a feature, tested below).
+const res = (over = {}) => ({ date, seating: '17:30', party: 2, experience: '11-Course Signature Tasting', name: 'Ada', email: `guest${++n}@example.com`, consent: true, ...over });
 
 test('reservation flow: create, shrink availability, then refuse overbooking', async () => {
   const a = await post('/api/reservations', res({ party: 8 }));
@@ -67,4 +69,11 @@ test('security headers present; oversized body rejected', async () => {
   assert.equal(r.headers.get('x-powered-by'), null);
   const big = await post('/api/newsletter', { email: 'a@b.co', pad: 'x'.repeat(20000) });
   assert.equal(big.status, 413);
+});
+
+test('per-IP reservation limit returns 429 with Retry-After', async () => {
+  let last: Response | undefined;
+  for (let i = 0; i < 12; i++) last = await post('/api/reservations', { nope: true });
+  assert.equal(last!.status, 429);
+  assert.ok(Number(last!.headers.get('retry-after')) >= 1);
 });

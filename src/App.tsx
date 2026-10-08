@@ -8,6 +8,7 @@ import { Menu } from './sections/Menu.tsx';
 import { Rituals } from './sections/Rituals.tsx';
 import { Cellar } from './sections/Cellar.tsx';
 import { Reserve } from './sections/Reserve.tsx';
+import { Newsletter } from './sections/Newsletter.tsx';
 import { Footer } from './sections/Footer.tsx';
 import { Concierge } from './components/Concierge.tsx';
 
@@ -27,6 +28,7 @@ export default function App() {
         <Rituals />
         <Cellar />
         <Reserve />
+        <Newsletter />
       </main>
       <Footer />
       <Concierge />
