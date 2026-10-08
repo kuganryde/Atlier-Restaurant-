@@ -34,9 +34,9 @@ export const mailEnabled = () => !!cfg().key;
 /** Header values must not carry CR/LF (header injection). */
 const oneLine = (s: string) => s.replace(/[\r\n]+/g, ' ').slice(0, 200);
 
-export async function send(mail: Mail): Promise<boolean> {
+async function deliver(mail: Mail): Promise<'sent' | 'retry' | 'fail'> {
   const { key, from } = cfg();
-  if (!key) return false;
+  if (!key) return 'fail';
   try {
     const res = await fetch(API, {
       method: 'POST',
@@ -56,15 +56,64 @@ export async function send(mail: Mail): Promise<boolean> {
       }),
       signal: AbortSignal.timeout(8000),
     });
-    if (!res.ok) {
-      console.error(`[mail] Resend ${res.status}: ${(await res.text().catch(() => '')).slice(0, 200)}`);
-      return false;
-    }
-    return true;
+    if (res.ok) return 'sent';
+    console.error(`[mail] Resend ${res.status}: ${(await res.text().catch(() => '')).slice(0, 200)}`);
+    // 429 (rate limited) and 5xx are worth retrying; other 4xx will never succeed.
+    return res.status === 429 || res.status >= 500 ? 'retry' : 'fail';
   } catch (err) {
     console.error('[mail] send failed', err instanceof Error ? err.message : err);
-    return false;
+    return 'retry';
   }
+}
+
+/**
+ * Outbound queue. A burst of thousands of bookings must not become thousands of simultaneous
+ * calls to the email provider (it rate-limits, and we would lose confirmations). Mails go through
+ * one worker at MAIL_RATE_PER_SEC, retry with backoff, and the backlog is bounded.
+ * Idempotency keys make a retry safe: the provider never sends the same email twice.
+ */
+const queue: { mail: Mail; tries: number; done: (ok: boolean) => void }[] = [];
+let running = false;
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+export const mailBacklog = () => queue.length;
+
+async function pump() {
+  if (running) return;
+  running = true;
+  try {
+    while (queue.length) {
+      const job = queue.shift()!;
+      const result = await deliver(job.mail);
+      if (result === 'retry' && job.tries < Number(process.env.MAIL_MAX_TRIES || 5)) {
+        job.tries++;
+        const base = Number(process.env.MAIL_RETRY_BASE_MS || 1000);
+        // Back off, then re-queue at the END so one stuck mail does not block everything behind it.
+        void sleep(base * 2 ** (job.tries - 1)).then(() => {
+          queue.push(job);
+          void pump();
+        });
+      } else {
+        job.done(result === 'sent');
+      }
+      const perSec = Number(process.env.MAIL_RATE_PER_SEC || 2);
+      await sleep(Math.ceil(1000 / perSec));
+    }
+  } finally {
+    running = false;
+  }
+}
+
+export function send(mail: Mail): Promise<boolean> {
+  if (!cfg().key) return Promise.resolve(false);
+  if (queue.length >= Number(process.env.MAIL_QUEUE_MAX || 5000)) {
+    console.error('[mail] queue full, dropping mail');
+    return Promise.resolve(false);
+  }
+  return new Promise((resolve) => {
+    queue.push({ mail, tries: 0, done: resolve });
+    void pump();
+  });
 }
 
 const partyText = (n: number) => (n === 14 ? 'Private counter (14)' : `${n} guest${n === 1 ? '' : 's'}`);

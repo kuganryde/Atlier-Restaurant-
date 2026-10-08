@@ -13,7 +13,7 @@ npm run build && npm start   # production server (serves dist/ + API, strict CSP
 ## What is functional
 - `GET /api/availability?date=` seats left per seating (14 counter seats; seatings 17:30 and 20:45; Wed to Sun; up to 60 days ahead).
 - `POST /api/reservations` validates, checks capacity atomically and stores the booking; returns a reference (`AO-XXXXXXXX`).
-- `POST /api/newsletter`, `POST /api/inquiries` (private dining), `POST /api/chat` (Gemini concierge; needs `GEMINI_API_KEY`, otherwise reports offline).
+- `POST /api/newsletter`, `POST /api/inquiries` (private dining), `POST /api/chat` (DeepSeek concierge; needs `DEEPSEEK_API_KEY`, otherwise reports offline and the booking form keeps working).
 - Data is stored as JSONL in `DATA_DIR` (default `./data`, git-ignored). Single instance only; swap `server/store.ts` for a database to scale out.
 - **Persistence on Render:** the container filesystem is wiped on every deploy and restart, so production needs a persistent disk. Render > service > Settings: set the instance type to a paid plan, add a Disk (mount path `/var/data`), then set the environment variable `DATA_DIR=/var/data` and redeploy. Set `DATA_DIR` only after the disk exists. A disk-backed service runs a single instance and deploys with a short restart.
 - Validation rules live in `src/shared/booking.ts` and are shared by browser and server.
@@ -25,3 +25,27 @@ npm run build && npm start   # production server (serves dist/ + API, strict CSP
 - Replace `public/images/*` (cropped from the design comps) with real photography; replace the placeholder guest quotes in `src/sections/Cellar.tsx`.
 - Add real Privacy / Terms / Accessibility pages and confirm the Instagram and press addresses.
 - Static hosts (Netlify/Vercel SPA-only) will not run the API; deploy the Node server or the included `Dockerfile`.
+
+## High demand and the AI concierge
+
+**Surviving a stampede.** Seat checks are O(1) against an in-memory index rebuilt from the durable file at startup, writes are serialised so two guests can never take the same seat, and the backlog is bounded. Defences, outermost first (all env-tunable):
+
+| Layer | Default | Effect |
+| --- | --- | --- |
+| In-flight cap (`MAX_IN_FLIGHT`) | 400 | past it: instant `503` + `Retry-After` instead of queueing until memory collapses |
+| Per-IP API ceiling | 240/min | `429` |
+| Reservations: per IP | 8/min, 30/hour | `429` |
+| Reservations: whole site (`BOOKINGS_PER_MIN`) | 600/min | protects disk and the email provider during a launch rush |
+| Write backlog (`BOOKING_MAX_PENDING`) | 500 | `503` when the queue is full |
+| Per guest email (`BOOKING_MAX_PER_EMAIL_DAY`) | 3 per 24h, 1 per seating | stops one person hoarding seats |
+| Outbound email | 2/sec (`MAIL_RATE_PER_SEC`), 5000 queued | retried with backoff on `429`/`5xx`, idempotency keys prevent duplicate emails |
+
+`scripts/loadtest.ts <url> <requests> <concurrency>` simulates thousands of distinct guests. Run on a small container: 3000 attempts at 500 concurrency finished in under 2s with 14 seats sold, none oversold, the server staying responsive.
+
+**The DeepSeek concierge** (`server/agent/`) is a tool-calling agent grounded in the website content (`src/shared/siteContent.ts`, `venue.ts`): it answers menu and hours questions via tools, checks live availability, suggests alternatives when a night is closed or full, and can complete a booking and send the confirmation email through the same path as the form. Guardrails:
+- A booking needs explicit consent, then a two-step flow: `prepare_reservation` returns a signed, expiring, single-use token and a summary; `confirm_reservation` works only on a **later** guest turn, only if that message is a clear yes, and only with a valid token. The model cannot supply or forge the token.
+- Every tool argument is re-validated server-side (dates, seatings, party size, email, closed days, capacity) exactly like the form.
+- Caps: 12 messages x 1000 chars per request, 5 model steps, 3 tool calls per step, 12 chats/min and 120/hour per IP, a site-wide hourly budget (`AI_CHATS_PER_HOUR`), 3 AI bookings per IP per day, 120 per hour overall.
+- Obvious prompt-injection attempts are refused without calling the model; replies are stripped of HTML, foreign links and secret-shaped strings; logs never contain message text or guest details.
+- If DeepSeek is slow or failing, a circuit breaker stops calling it for a minute and the chat degrades to "use the booking form".
+- Set `DEEPSEEK_API_KEY` (optionally `DEEPSEEK_MODEL`, default `deepseek-chat`). **Privacy:** guest names and emails shared in chat are processed by DeepSeek, a third-party provider; the chat says so, and the privacy policy must too.
