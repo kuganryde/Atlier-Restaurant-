@@ -129,7 +129,7 @@ const slotText = (s: { date: string; seating: string; seatsLeft: number }) => `$
 function siteInfo(topic: string): unknown {
   switch (topic) {
     case 'menu':
-      return COURSES.map((c) => `${c.n}. ${c.name} (${c.region}): ${c.note} [${c.tags.map((t) => TAG_LABEL[t]).join(', ')}]`);
+      return COURSES.map((c) => `${c.n}. ${c.name} (${c.region}): ${c.note} Key spices: ${c.spices.join(', ')}. Technique: ${c.technique}. [${c.tags.map((t) => TAG_LABEL[t]).join(', ')}]`);
     case 'signatures':
       return SIGNATURES;
     case 'experiences':
