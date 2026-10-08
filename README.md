@@ -15,6 +15,7 @@ npm run build && npm start   # production server (serves dist/ + API, strict CSP
 - `POST /api/reservations` validates, checks capacity atomically and stores the booking; returns a reference (`AO-XXXXXXXX`).
 - `POST /api/newsletter`, `POST /api/inquiries` (private dining), `POST /api/chat` (Gemini concierge; needs `GEMINI_API_KEY`, otherwise reports offline).
 - Data is stored as JSONL in `DATA_DIR` (default `./data`, git-ignored). Single instance only; swap `server/store.ts` for a database to scale out.
+- **Persistence on Render:** the container filesystem is wiped on every deploy and restart, so production needs a persistent disk. Render > service > Settings: set the instance type to a paid plan, add a Disk (mount path `/var/data`), then set the environment variable `DATA_DIR=/var/data` and redeploy. Set `DATA_DIR` only after the disk exists. A disk-backed service runs a single instance and deploys with a short restart.
 - Validation rules live in `src/shared/booking.ts` and are shared by browser and server.
 
 ## Before launch

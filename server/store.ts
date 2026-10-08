@@ -16,7 +16,17 @@ const RES_FILE = path.join(DATA_DIR, 'reservations.jsonl');
 const NEWS_FILE = path.join(DATA_DIR, 'newsletter.jsonl');
 const INQ_FILE = path.join(DATA_DIR, 'inquiries.jsonl');
 
-fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+try {
+  fs.mkdirSync(DATA_DIR, { recursive: true, mode: 0o700 });
+  // Prove the directory is writable now, not at the first booking.
+  fs.accessSync(DATA_DIR, fs.constants.W_OK);
+} catch (err) {
+  throw new Error(`DATA_DIR (${DATA_DIR}) is not writable. On Render, attach a persistent disk and mount it there. ${(err as Error).message}`);
+}
+if (process.env.NODE_ENV === 'production') {
+  if (process.env.DATA_DIR) console.log(`[store] writing to ${DATA_DIR}`);
+  else console.warn('[store] DATA_DIR is not set: data lives on the container filesystem and is lost on every redeploy or restart.');
+}
 
 function readLines<T>(file: string): T[] {
   if (!fs.existsSync(file)) return [];
