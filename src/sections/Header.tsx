@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Menu, X } from 'lucide-react';
 
 const LINKS = [
+  { href: '#menu', label: 'Menu' },
   { href: '#repertoire', label: 'Experience' },
   { href: '#philosophy', label: 'Philosophy' },
   { href: '#reserve', label: 'Reservations' },

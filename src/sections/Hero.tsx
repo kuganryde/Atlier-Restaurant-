@@ -18,15 +18,15 @@ export function Hero() {
       <div aria-hidden className="absolute inset-y-0 left-[68px] hidden w-px bg-line lg:block" />
       <div aria-hidden className="absolute inset-y-0 right-[68px] hidden w-px bg-line lg:block" />
       <div className="relative flex max-w-5xl flex-col items-center text-center">
-        <p className="mb-7 text-[13px] font-medium uppercase tracking-[.34em] text-ochre-hi">Hyper-Seasonal Gastronomy</p>
+        <p className="mb-7 text-[13px] font-medium uppercase tracking-[.34em] text-ochre-hi">Modern Indian Fine Dining</p>
         <h1
           id="hero-h"
           className="font-display text-[clamp(2.5rem,5.4vw,4.75rem)] font-light leading-[1.08] text-[#f6f1e7]"
         >
-          Culinary Artistry Forged in Fire &amp; Wild Botanicals
+          India, Reimagined Over Fire &amp; Spice
         </h1>
         <p className="mt-8 max-w-[640px] text-lg font-light leading-relaxed text-muted">
-          An eleven-course progression honouring minimalist sensibilities, living fermentation and open-hearth ritual.
+          An eleven-course journey through the regional kitchens of India, with contemporary technique, artisan produce and a live clay-oven hearth.
         </p>
         <div className="mt-11 flex flex-wrap justify-center gap-4">
           <a
@@ -36,10 +36,10 @@ export function Hero() {
             Reserve Tasting Journey <ArrowRight size={16} aria-hidden />
           </a>
           <a
-            href="#repertoire"
+            href="#menu"
             className="inline-flex min-h-[52px] items-center rounded-full border border-[#3e3630] bg-[#181614]/50 px-8 text-xs font-medium uppercase tracking-[.16em] transition-colors hover:border-[#6b5a44] hover:bg-[#221e1a]"
           >
-            Explore Solstice Menu
+            Explore the Menu
           </a>
         </div>
         <p className="mt-16 text-xs uppercase tracking-[.2em] text-faint">

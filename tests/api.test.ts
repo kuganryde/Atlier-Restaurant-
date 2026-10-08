@@ -16,7 +16,7 @@ after(() => { server.close(); fs.rmSync(process.env.DATA_DIR!, { recursive: true
 const post = (url: string, body: unknown) =>
   fetch(base + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
 const date = upcomingOpenDates(todayLocal(), 3)[2];
-const res = (over = {}) => ({ date, seating: '17:30', party: 2, experience: '11-Course Solstice Tasting', name: 'Ada', email: 'ada@example.com', consent: true, ...over });
+const res = (over = {}) => ({ date, seating: '17:30', party: 2, experience: '11-Course Signature Tasting', name: 'Ada', email: 'ada@example.com', consent: true, ...over });
 
 test('reservation flow: create, shrink availability, then refuse overbooking', async () => {
   const a = await post('/api/reservations', res({ party: 8 }));

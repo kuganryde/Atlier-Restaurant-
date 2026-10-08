@@ -2,10 +2,10 @@ import { useState } from 'react';
 import { ArrowRight, Plus } from 'lucide-react';
 
 const STAGES = [
-  { n: '01', title: 'Foraged Flora', img: '/images/flora.jpg', caption: 'Sub-alpine conifers, roots and lichen gathered by hand at dawn.' },
-  { n: '02', title: 'Ash & Hearth', img: '/images/hearth.jpg', caption: 'The transformative discipline of fire, ember, and smoke.' },
-  { n: '03', title: 'Living Ferment', img: '/images/ferment.jpg', caption: 'Koji, vinegars and cultures aged in clay and copper.' },
-  { n: '04', title: 'The Plated Canvas', img: '/images/plated.jpg', caption: 'Ceramic vessels and a final brush of sauce, herb and ember.' },
+  { n: '01', title: 'Harvest & Spice', img: '/images/flora.jpg', caption: 'Whole spices and heirloom produce from small growers, ground on stone.' },
+  { n: '02', title: 'Tandoor & Ember', img: '/images/hearth.jpg', caption: 'The transformative discipline of fire, ember, and smoke.' },
+  { n: '03', title: 'Living Ferment', img: '/images/ferment.jpg', caption: 'Pickles, koji and cultures aged in clay and copper.' },
+  { n: '04', title: 'The Plated Canvas', img: '/images/plated.jpg', caption: 'Hand-thrown ceramics and a final brush of sauce, herb and ember.' },
 ];
 
 export function Rituals() {
@@ -18,10 +18,10 @@ export function Rituals() {
           <div className="flex flex-col justify-between gap-12">
             <div>
               <h2 id="rit-h" className="font-display text-[clamp(2.5rem,4.6vw,4rem)] font-light leading-[1.05] text-ivory">
-                The Alchemical Rituals
+                The Artisan Rituals
               </h2>
               <p className="mt-7 max-w-[320px] text-[15px] font-light leading-[1.7] text-[#c4bcaf]">
-                Each dish undergoes four metamorphic stages, from raw nature to the final canvas of the plate.
+                Each dish passes through four stages of craft, from the spice jar to the finished plate.
               </p>
               <ol className="mt-11 flex flex-col gap-1.5">
                 {STAGES.map((s, i) => (

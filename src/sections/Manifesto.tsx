@@ -54,22 +54,22 @@ export function Manifesto() {
             className="font-display text-[clamp(2.5rem,6vw,5.25rem)] font-normal leading-[1.02] tracking-[-.03em]"
           >
             <span className="scrub text-ivory-hi [text-shadow:0_0_36px_rgba(255,236,200,.28)]">We celebrate</span>{' '}
-            <Pill src="/images/pill-roots.jpg" alt="Foraged forest roots on dark soil" className="h-[72px] w-[206px]" />
+            <Pill src="/images/pill-roots.jpg" alt="Heirloom roots and spices on dark soil" className="h-[72px] w-[206px]" />
             <br />
-            <span className="scrub text-ivory-hi [text-shadow:0_0_36px_rgba(255,236,200,.28)]">forest roots,</span>
+            <span className="scrub text-ivory-hi [text-shadow:0_0_36px_rgba(255,236,200,.28)]">heirloom spice,</span>
             <br />
-            <span className="scrub text-[#9a9185]">ancient smoke, and</span>
+            <span className="scrub text-[#9a9185]">clay-oven smoke, and</span>
             <br />
             <Pill src="/images/pill-copper.jpg" alt="Copper fermentation vessels" className="mr-3 h-[68px] w-[154px]" />
             <span className="scrub text-[#8a8175]">living ferments.</span>
           </h2>
           <p className="pb-3 text-base font-light leading-relaxed text-body">
-            From the raw, untamed undergrowth to the slow, subterranean magic of fermentation. We harvest by hand,
-            honouring zero-waste heirloom techniques that preserve the volatile essence of the season.
+            From the stone-ground masala to the slow magic of fermentation, we cook the many kitchens of India with modern
+            precision. Every spice comes from small growers and every dish is finished by hand, honouring zero-waste techniques.
           </p>
         </div>
         <div className="mt-16 flex flex-wrap items-end justify-between gap-6 text-faint">
-          <p className="text-[11px] uppercase tracking-[.2em]">46°12′N — Biodynamic terroir</p>
+          <p className="text-[11px] uppercase tracking-[.2em]">Artisan produce · Zero-waste kitchen</p>
           <a href="#repertoire" className="flex items-center gap-3 text-sm hover:text-ivory">
             Scroll to explore
             <svg width="14" height="30" viewBox="0 0 14 30" fill="none" stroke="currentColor" aria-hidden>
