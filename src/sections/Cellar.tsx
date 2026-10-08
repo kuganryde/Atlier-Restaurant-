@@ -53,7 +53,7 @@ export function Cellar() {
             <div aria-hidden className="mt-2.5 h-px w-[30px] bg-ochre-hi" />
           </div>
 
-          <div>
+          <div data-reveal>
             <h2 id="cellar-h" className="mb-7 text-[26px] font-light uppercase leading-tight tracking-[.06em]">
               The Cellar &amp; the Sommelier
             </h2>
@@ -78,9 +78,9 @@ export function Cellar() {
 
           <div aria-hidden className="hidden bg-[#3a332b] lg:block" />
 
-          <div className="flex flex-col items-center text-center">
+          <div data-reveal className="flex flex-col items-center text-center">
             <h2 className="mb-14 text-[26px] font-light uppercase leading-tight tracking-[.06em]">Guest Chronicles</h2>
-            <figure className="max-w-[520px]" aria-live="polite">
+            <figure key={i} className="quote-anim max-w-[520px]" aria-live="polite">
               <blockquote className="font-display text-[clamp(1.75rem,3.2vw,2.9rem)] font-normal leading-[1.18] tracking-[-.015em] [text-shadow:0_0_30px_rgba(255,236,200,.18)]">
                 “{q.before}
                 <span className="text-ochre-hi">{q.accent}</span>”

@@ -14,6 +14,7 @@ export interface Mail {
   text: string;
   replyTo?: string;
   idempotencyKey?: string;
+  headers?: Record<string, string>;
 }
 
 const cfg = () => ({
@@ -50,6 +51,7 @@ export async function send(mail: Mail): Promise<boolean> {
         html: mail.html,
         text: mail.text,
         ...(mail.replyTo ? { reply_to: mail.replyTo } : {}),
+        ...(mail.headers ? { headers: mail.headers } : {}),
       }),
       signal: AbortSignal.timeout(8000),
     });
@@ -107,16 +109,21 @@ export function reservationMails(r: ReservationRecord): Mail[] {
   return [guest, team];
 }
 
-export function newsletterMail(email: string): Mail {
+export function newsletterMail(email: string, unsubscribeUrl: string): Mail {
   return {
     to: email,
     replyTo: cfg().team,
     subject: 'Welcome to the Cellar list',
-    text: 'Thank you for subscribing to Atelier Ochre cellar allocations and seasonal releases. Reply to this email with "unsubscribe" at any time.',
+    // RFC 8058 one-click unsubscribe: mail clients show their own "Unsubscribe" button.
+    headers: {
+      'List-Unsubscribe': `<${unsubscribeUrl}>`,
+      'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
+    },
+    text: `Thank you for subscribing to Atelier Ochre cellar allocations and seasonal releases.\n\nUnsubscribe at any time: ${unsubscribeUrl}`,
     html: shell(
       'Welcome to the Cellar list',
       p('Thank you for subscribing to cellar allocations and seasonal releases from Atelier Ochre.') +
-        p('Reply to this email with “unsubscribe” at any time and we will remove you.'),
+        p(`<a href="${esc(unsubscribeUrl)}" style="color:#c9a06a">Unsubscribe</a> at any time.`),
     ),
   };
 }

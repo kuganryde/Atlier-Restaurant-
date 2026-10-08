@@ -83,12 +83,12 @@ export function Footer() {
       <div className="relative mx-auto max-w-[1240px] px-4 pb-10 sm:px-10">
         <div className="border-t border-line-gold pt-11">
           <div className="grid gap-10 sm:grid-cols-2 lg:grid-cols-5 lg:gap-0">
-            <div className={col}>
+            <div data-reveal className={col}>
               <h3 className={h3}>Brand Logo<br />&amp; Philosophy</h3>
               <p className="mt-7 bg-gradient-to-b from-[#d9b27a] to-[#a8743a] bg-clip-text font-serif text-[52px] font-light uppercase leading-[.95] text-transparent">Atelier<br />Ochre</p>
               <p className="mt-3 text-sm text-[#c9a06a]">The Modern Indian Atelier &amp; Hearth</p>
             </div>
-            <div className={col}>
+            <div data-reveal className={col}>
               <h3 className={h3}>Contact Coordinates<br />&amp; Location</h3>
               <p className={sub}>The Atelier</p>
               <address className={`${body} not-italic`}>
@@ -97,18 +97,18 @@ export function Footer() {
                 <a className={`${link} break-all`} href="mailto:reservations@atelierochre.com">reservations@atelierochre.com</a>
               </address>
             </div>
-            <div className={col}>
+            <div data-reveal className={col}>
               <h3 className={h3}>Seasonal Service<br />Hours</h3>
               <p className={sub}>The Hearth</p>
               <p className={body}>Wednesday – Sunday<br />Dinner: 17:30 – 23:30<br />Closed Monday &amp; Tuesday</p>
             </div>
-            <div className={col}>
+            <div data-reveal className={col}>
               <h3 className={h3}>Private Dining<br />&amp; Salons</h3>
               <p className={sub}>The Salons</p>
               <p className={body}>Private Events &amp; Group Buyouts<br /><a className={`${link} break-all`} href="mailto:events@atelierochre.com">events@atelierochre.com</a></p>
               <button type="button" onClick={() => setInquiry(true)} className="mt-2.5 min-h-11 border-b border-[#c9a06a] text-[15px] text-[#e3c9a0] hover:text-ivory">Inquire for Private Dining</button>
             </div>
-            <div className={col}>
+            <div data-reveal className={col}>
               <h3 className={h3}>Cellar Allocations<br />(Newsletter)</h3>
               <p className={sub}>The Cellar</p>
               <p className={`${body} mb-4`}>Subscribe for exclusive cellar allocations and seasonal releases.</p>
@@ -116,7 +116,7 @@ export function Footer() {
             </div>
           </div>
 
-          <div className="mt-14 flex flex-wrap items-center justify-between gap-5 border-t border-line-gold pt-5 text-[13px] text-[#c4bcaf]">
+          <div data-reveal className="mt-14 flex flex-wrap items-center justify-between gap-5 border-t border-line-gold pt-5 text-[13px] text-[#c4bcaf]">
             <p className="uppercase tracking-[.06em]">© 2026 Atelier Ochre. All rights reserved.</p>
             <nav aria-label="Social and press" className="flex gap-7">
               <a className={link} href="https://instagram.com/atelierochre" rel="noopener noreferrer" target="_blank">Instagram</a>

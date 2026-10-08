@@ -29,7 +29,7 @@ export function Menu() {
   return (
     <section id="menu" aria-labelledby="menu-h" className="border-b border-line bg-[#13110f] py-24">
       <div className="mx-auto max-w-[1296px] px-4 sm:px-10">
-        <div className="max-w-3xl">
+        <div data-reveal className="max-w-3xl">
           <p className="mb-3.5 text-xs uppercase tracking-[.2em] text-ochre-hi">The Eleven Courses</p>
           <h2 id="menu-h" className="font-display text-[clamp(2.25rem,4.4vw,3.75rem)] font-light leading-[1.05] text-ivory">
             A journey across India, on one counter
@@ -42,7 +42,7 @@ export function Menu() {
 
         <ol className="mt-14 grid gap-x-16 border-t border-line-gold md:grid-cols-2">
           {COURSES.map((c) => (
-            <li key={c.n} className="flex gap-5 border-b border-line py-6">
+            <li key={c.n} data-reveal className="flex gap-5 border-b border-line py-6">
               <span className="w-10 flex-none font-serif text-xl text-ochre-hi">{c.n}</span>
               <div>
                 <h3 className="font-display text-2xl font-normal leading-tight text-[#f6f1e7]">{c.name}</h3>
@@ -61,7 +61,7 @@ export function Menu() {
           ))}
         </ol>
 
-        <p className="mt-8 max-w-2xl text-sm leading-relaxed text-muted">
+        <p data-reveal className="mt-8 max-w-2xl text-sm leading-relaxed text-muted">
           The menu follows the season and changes without notice. Vegetarian, vegan and allergen-aware menus are available:
           please tell us when you book.
         </p>
