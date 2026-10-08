@@ -25,14 +25,20 @@ globalThis.fetch = recordingFetch;
 after(() => { server.close(); fs.rmSync(process.env.DATA_DIR!, { recursive: true, force: true }); });
 
 const post = (url: string, body: unknown) => realFetch(base + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
-const settle = () => new Promise((r) => setTimeout(r, 50));
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+// Mail is sent fire-and-forget after the response, so wait for the expected count (not a fixed delay),
+// then a short grace period so an unexpected extra send would still be caught.
+const settle = async (expected = 1) => {
+  for (let i = 0; i < 150 && sent.length < expected; i++) await sleep(20);
+  await sleep(40);
+};
 
 test('booking emails the guest and the team, with escaped HTML', async () => {
   sent.length = 0;
   const date = upcomingOpenDates(todayLocal(), 2)[1];
   const r = await post('/api/reservations', { date, seating: '17:30', party: 2, experience: '11-Course Signature Tasting', name: '<b>Ada</b>', email: 'ada@example.com', notes: '<script>x</script>', consent: true });
   assert.equal(r.status, 201);
-  await settle();
+  await settle(2);
   assert.equal(sent.length, 2);
   const guest = sent.find((m) => m.body.to === 'ada@example.com');
   const team = sent.find((m) => m.body.to === 'reservations@atelierochre.com');
@@ -77,7 +83,9 @@ test('welcome email carries a working signed unsubscribe link and one-click head
   // GET only shows a confirmation page and changes nothing
   assert.equal((await realFetch(local)).status, 200);
   // tampered token is refused
-  assert.equal((await realFetch(local.replace(/t=\w/, 't=0'))).status, 400);
+  // (always change the first token character: a fixed replacement was a no-op 1 time in 16)
+  const tampered = local.replace(/t=(\w)/, (_m, c) => 't=' + (c === '0' ? '1' : '0'));
+  assert.equal((await realFetch(tampered)).status, 400);
   // POST (one-click) unsubscribes
   const done = await realFetch(local, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'List-Unsubscribe=One-Click' });
   assert.equal(done.status, 200);
@@ -88,4 +96,17 @@ test('welcome email carries a working signed unsubscribe link and one-click head
   await post('/api/newsletter', { email: 'unsub@example.com' });
   await settle();
   assert.equal(sent.length, 1);
+});
+
+test('emails use the Malaysian venue and the luxury layout; guest text stays escaped', async () => {
+  globalThis.fetch = recordingFetch;
+  sent.length = 0;
+  const date = upcomingOpenDates(todayLocal(), 4)[3];
+  await post('/api/reservations', { date, seating: '20:45', party: 3, experience: '11-Course Signature Tasting', name: 'Mei <i>Ling</i>', email: 'mei@example.com', consent: true });
+  await settle(2);
+  const guest = sent.find((m) => m.body.to === 'mei@example.com')!.body;
+  assert.ok(guest.html.includes('Kuala Lumpur') && guest.text.includes('Kuala Lumpur'));
+  assert.ok(!/London|\+44/.test(guest.html + guest.text));
+  assert.ok(guest.html.includes('MYT') && guest.html.includes('Your seat at the hearth'));
+  assert.ok(!guest.html.includes('<i>Ling'));
 });

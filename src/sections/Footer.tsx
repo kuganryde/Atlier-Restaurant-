@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Dialog, Field, fieldCls } from '../components/Dialog.tsx';
 import { api, ApiError } from '../lib/api.ts';
+import { VENUE, addressLine, phoneHref } from '../shared/venue.ts';
 
 const h3 = 'font-display text-[26px] font-normal leading-[1.1] text-ivory';
 const sub = 'mb-2 mt-6 font-serif text-[22px] uppercase tracking-[.02em] text-ivory';
@@ -92,8 +93,13 @@ export function Footer() {
               <h3 className={h3}>Contact Coordinates<br />&amp; Location</h3>
               <p className={sub}>The Atelier</p>
               <address className={`${body} not-italic`}>
-                14 Ochre Way, London<br />
-                <a className={link} href="tel:+442079460192">+44 (0) 20 7946 0192</a><br />
+                {addressLine()}<br />
+                {VENUE.country}<br />
+                {VENUE.phone && (
+                  <>
+                    <a className={link} href={phoneHref()}>{VENUE.phone}</a><br />
+                  </>
+                )}
                 <a className={`${link} break-all`} href="mailto:reservations@atelierochre.com">reservations@atelierochre.com</a>
               </address>
             </div>

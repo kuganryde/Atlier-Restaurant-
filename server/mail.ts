@@ -1,5 +1,10 @@
 import type { ReservationRecord } from '../src/shared/booking.ts';
 import { formatDate } from '../src/shared/booking.ts';
+import { VENUE, addressLine } from '../src/shared/venue.ts';
+import { appUrl } from './env.ts';
+import { button, detailCard, esc, layout, p } from './emailTemplate.ts';
+
+export { esc };
 
 // Resend over plain HTTPS: no SDK dependency to audit or keep patched.
 // Everything is best-effort: a mail outage must never lose or fail a booking
@@ -25,10 +30,6 @@ const cfg = () => ({
 });
 
 export const mailEnabled = () => !!cfg().key;
-
-/** Guest-supplied text goes into HTML: escape it, always. */
-export const esc = (s: string) =>
-  s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 /** Header values must not carry CR/LF (header injection). */
 const oneLine = (s: string) => s.replace(/[\r\n]+/g, ' ').slice(0, 200);
@@ -66,45 +67,87 @@ export async function send(mail: Mail): Promise<boolean> {
   }
 }
 
-const shell = (title: string, body: string) => `<!doctype html><html><body style="margin:0;background:#11100e;padding:32px 16px;font-family:Georgia,serif;color:#f3efe6">
-<table role="presentation" width="100%" style="max-width:560px;margin:0 auto"><tr><td>
-<p style="font-size:22px;letter-spacing:.06em;text-transform:uppercase;margin:0 0 24px">Atelier <span style="color:#d9954a">Ochre</span></p>
-<h1 style="font-weight:400;font-size:26px;margin:0 0 16px">${esc(title)}</h1>
-${body}
-<p style="margin:32px 0 0;font-size:13px;color:#a39b8e;font-family:Arial,sans-serif">14 Ochre Way, London · +44 (0) 20 7946 0192<br>Wednesday – Sunday, dinner 17:30 – 23:30</p>
-</td></tr></table></body></html>`;
-
-const p = (s: string) => `<p style="font-family:Arial,sans-serif;font-size:15px;line-height:1.6;color:#d8d1c5;margin:0 0 14px">${s}</p>`;
 const partyText = (n: number) => (n === 14 ? 'Private counter (14)' : `${n} guest${n === 1 ? '' : 's'}`);
+const firstName = (name: string) => name.trim().split(/\s+/)[0] || 'Guest';
 
 export function reservationMails(r: ReservationRecord): Mail[] {
   const c = cfg();
-  const when = `${formatDate(r.date)} at ${r.seating}`;
-  const details = `${when}, ${partyText(r.party)}, ${r.experience}`;
+  const when = formatDate(r.date);
+  const seating = `${r.seating} ${VENUE.timeZoneLabel}`;
+  const details = `${when} at ${seating}, ${partyText(r.party)}, ${r.experience}`;
+  const manage = `mailto:${c.team}?subject=${encodeURIComponent(`Booking ${r.id}`)}`;
+
   const guest: Mail = {
     to: r.email,
     replyTo: c.team,
     idempotencyKey: `res-guest-${r.id}`,
     subject: `Your reservation at Atelier Ochre (${r.id})`,
-    text: `Dear ${r.name},\n\nWe have received your reservation request.\n\nReference: ${r.id}\n${details}\n\nTo change or cancel, reply to this email quoting your reference.\n\nAtelier Ochre`,
-    html: shell(
-      'Reservation received',
-      p(`Dear ${esc(r.name)}, thank you. We have your request.`) +
-        p(`<strong style="color:#f3efe6">Reference ${esc(r.id)}</strong><br>${esc(details)}`) +
-        (r.notes ? p(`Your note: ${esc(r.notes)}`) : '') +
-        p('To change or cancel, reply to this email quoting your reference.'),
-    ),
+    text: [
+      `Dear ${firstName(r.name)},`,
+      '',
+      'Thank you. We have received your reservation request and look forward to welcoming you at the hearth.',
+      '',
+      `Reference: ${r.id}`,
+      `Date: ${when}`,
+      `Seating: ${seating}`,
+      `Guests: ${partyText(r.party)}`,
+      `Experience: ${r.experience}`,
+      ...(r.notes ? ['', `Your note: ${r.notes}`] : []),
+      '',
+      'To change or cancel, or to share dietary needs, reply to this email quoting your reference.',
+      'Please arrive a few minutes before your seating.',
+      '',
+      `Atelier Ochre, ${addressLine()}, ${VENUE.country}`,
+    ].join('\n'),
+    html: layout({
+      title: 'Reservation received',
+      preheader: `Your seat at the hearth: ${when} at ${seating}. Reference ${r.id}.`,
+      eyebrow: 'Reservation received',
+      heading: 'Your seat at the hearth',
+      banner: true,
+      body:
+        p(`Dear ${esc(firstName(r.name))},`) +
+        p('Thank you. We have received your request and look forward to welcoming you for an evening of fire, spice and slow craft.') +
+        detailCard(
+          [
+            ['Reference', r.id],
+            ['Date', when],
+            ['Seating', seating],
+            ['Guests', partyText(r.party)],
+            ['Experience', r.experience],
+          ],
+          true,
+        ) +
+        (r.notes ? p(`<span style="color:#a39b8e">Your note</span><br>${esc(r.notes)}`) : '') +
+        p('Please arrive a few minutes before your seating so we can greet you properly.') +
+        p('To change or cancel, or to tell us about dietary needs, simply reply to this email and quote your reference.') +
+        button(manage, 'Contact the team'),
+    }),
   };
+
   const team: Mail = {
     to: c.team,
     replyTo: r.email,
     idempotencyKey: `res-team-${r.id}`,
     subject: `New booking ${r.id}: ${r.date} ${r.seating} x${r.party}`,
     text: `${r.id}\n${details}\n${r.name} <${r.email}> ${r.phone ?? ''}\nNotes: ${r.notes ?? '-'}`,
-    html: shell(
-      `New booking ${r.id}`,
-      p(`${esc(details)}`) + p(`${esc(r.name)} &lt;${esc(r.email)}&gt; ${esc(r.phone ?? '')}`) + p(`Notes: ${esc(r.notes ?? '-')}`),
-    ),
+    html: layout({
+      title: `New booking ${r.id}`,
+      preheader: `${r.name}, ${when} at ${seating}, ${partyText(r.party)}`,
+      eyebrow: 'Staff copy',
+      heading: `New booking ${r.id}`,
+      body:
+        detailCard([
+          ['Guest', r.name],
+          ['Email', r.email],
+          ['Phone', r.phone ?? '-'],
+          ['Date', when],
+          ['Seating', seating],
+          ['Party', partyText(r.party)],
+          ['Experience', r.experience],
+          ['Notes', r.notes ?? '-'],
+        ]) + button(`mailto:${r.email}?subject=${encodeURIComponent(`Your reservation ${r.id}`)}`, 'Reply to guest'),
+    }),
   };
   return [guest, team];
 }
@@ -119,12 +162,18 @@ export function newsletterMail(email: string, unsubscribeUrl: string): Mail {
       'List-Unsubscribe': `<${unsubscribeUrl}>`,
       'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
     },
-    text: `Thank you for subscribing to Atelier Ochre cellar allocations and seasonal releases.\n\nUnsubscribe at any time: ${unsubscribeUrl}`,
-    html: shell(
-      'Welcome to the Cellar list',
-      p('Thank you for subscribing to cellar allocations and seasonal releases from Atelier Ochre.') +
-        p(`<a href="${esc(unsubscribeUrl)}" style="color:#c9a06a">Unsubscribe</a> at any time.`),
-    ),
+    text: `Welcome to the Cellar list.\n\nThank you for subscribing to cellar allocations and seasonal releases from Atelier Ochre.\n\nUnsubscribe at any time: ${unsubscribeUrl}`,
+    html: layout({
+      title: 'Welcome to the Cellar list',
+      preheader: 'Cellar allocations and seasonal releases, before anyone else.',
+      eyebrow: 'The Cellar List',
+      heading: 'Welcome to the Cellar',
+      body:
+        p('Thank you for joining us. You will be among the first to hear of new cellar allocations, rare pours and the seasonal menu as it changes.') +
+        p('Expect letters only when there is something worth saying.') +
+        button(`${appUrl()}/#menu`, 'Explore the menu'),
+      footerNote: `You are receiving this because you subscribed on our website. <a href="${esc(unsubscribeUrl)}" style="color:#e3a867">Unsubscribe</a> at any time.`,
+    }),
   };
 }
 
@@ -134,6 +183,18 @@ export function inquiryMail(i: { name: string; email: string; message: string })
     replyTo: i.email,
     subject: `Private dining enquiry from ${i.name}`,
     text: `${i.name} <${i.email}>\n\n${i.message}`,
-    html: shell(`Private dining enquiry`, p(`${esc(i.name)} &lt;${esc(i.email)}&gt;`) + p(esc(i.message).replace(/\n/g, '<br>'))),
+    html: layout({
+      title: 'Private dining enquiry',
+      preheader: `${i.name} would like to enquire about private dining.`,
+      eyebrow: 'Private dining',
+      heading: 'New enquiry',
+      body:
+        detailCard([
+          ['From', i.name],
+          ['Email', i.email],
+        ]) +
+        p(esc(i.message).replace(/\n/g, '<br>'), 'color:#f3efe6') +
+        button(`mailto:${i.email}?subject=${encodeURIComponent('Your private dining enquiry')}`, 'Reply to guest'),
+    }),
   };
 }

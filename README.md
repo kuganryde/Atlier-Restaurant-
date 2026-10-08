@@ -19,6 +19,7 @@ npm run build && npm start   # production server (serves dist/ + API, strict CSP
 - Validation rules live in `src/shared/booking.ts` and are shared by browser and server.
 
 ## Before launch
+- Venue details (address, hours, time zone, phone) live in `src/shared/venue.ts` and feed the footer, emails and concierge. The Kuala Lumpur street address there is a placeholder: replace it with the real premises and add the phone number. Also update the static JSON-LD block in `index.html` to match.
 - Email (Resend): set `RESEND_API_KEY` and `MAIL_FROM`, and verify the sending domain in Resend. Guests get a confirmation, staff get a copy, new subscribers get a welcome, enquiries go to `MAIL_TO_EVENTS`. Without a key nothing is sent and bookings still succeed.
 - Newsletter emails carry a signed one-click unsubscribe link (`List-Unsubscribe` headers + a confirm page at `/unsubscribe`). Set `UNSUBSCRIBE_SECRET` and `APP_URL` in production.
 - Replace `public/images/*` (cropped from the design comps) with real photography; replace the placeholder guest quotes in `src/sections/Cellar.tsx`.
