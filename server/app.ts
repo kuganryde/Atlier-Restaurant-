@@ -12,6 +12,7 @@ import { createReservation } from './bookingService.ts';
 import { joinWaitlist } from './bookingActions.ts';
 import { registerPages } from './pages.ts';
 import { registerStaff } from './staff.ts';
+import { registerLegal } from './legal.ts';
 import { AiUnavailable, runAgent, type ChatTurn } from './agent/agent.ts';
 import { aiEnabled } from './agent/deepseek.ts';
 import { cleanText } from './agent/guardrails.ts';
@@ -115,6 +116,7 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
   registerPages(app, rateLimit([40, 60_000]));
   // Staff dashboard: password-gated, disabled entirely unless STAFF_PASSWORD is set.
   registerStaff(app);
+  registerLegal(app, rateLimit([60, 60_000]));
 
   app.post('/api/newsletter', rateLimit([6, 60_000], [20, 3_600_000]), async (req, res) => {
     if (req.body && typeof req.body.website === 'string' && req.body.website.trim()) return res.status(201).json({ ok: true });

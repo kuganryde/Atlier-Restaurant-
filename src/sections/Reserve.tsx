@@ -216,7 +216,7 @@ function ReservationDialog({ open, onClose, date, party, experience }: { open: b
           <div>
             <label className="flex items-start gap-3 text-sm text-body">
               <input type="checkbox" name="consent" className="mt-1 size-4 accent-[#d9954a]" />
-              <span>I agree that Atelier Ochre may contact me about this booking.</span>
+              <span>I agree that Atelier Ochre may contact me about this booking and use the details I give, including any dietary notes, as described in the <a href="/privacy" target="_blank" rel="noopener" className="underline hover:text-ivory">Privacy Policy</a>.</span>
             </label>
             {errors.consent && <p role="alert" className="mt-1.5 text-[13px] text-[#f0a58a]">{errors.consent}</p>}
           </div>
