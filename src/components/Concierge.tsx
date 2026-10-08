@@ -85,7 +85,7 @@ export function Concierge() {
           <header className="flex items-center justify-between border-b border-line px-4 py-3">
             <div>
               <h2 className="font-display text-xl leading-none">Concierge</h2>
-              <p className="mt-1 text-[11px] text-faint">AI assistant. Messages are processed by DeepSeek, a third-party AI service. Please do not share payment or sensitive details.</p>
+              <p className="mt-1 text-[11px] text-faint">AI assistant. Messages are processed by DeepSeek, a third-party AI service. Please do not share payment or sensitive details. <a href="/privacy" target="_blank" rel="noopener" className="underline">Privacy</a></p>
             </div>
             <button type="button" onClick={() => setOpen(false)} aria-label="Close chat" className="flex size-11 flex-none items-center justify-center text-muted hover:text-ivory"><X size={18} /></button>
           </header>

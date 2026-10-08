@@ -91,9 +91,9 @@ export function Footer() {
               <a className={link} href="mailto:press@atelierochre.com">Press</a>
             </nav>
             <nav aria-label="Legal" className="flex flex-wrap gap-7">
-              <a className={link} href="#top">Privacy Policy</a>
-              <a className={link} href="#top">Terms of Service</a>
-              <a className={link} href="#top">Accessibility</a>
+              <a className={link} href="/privacy">Privacy Policy</a>
+              <a className={link} href="/terms">Terms of Service</a>
+              <a className={link} href="/accessibility">Accessibility</a>
             </nav>
           </div>
         </div>
