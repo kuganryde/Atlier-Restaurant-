@@ -1,5 +1,7 @@
 import type { ReservationRecord } from '../src/shared/booking.ts';
-import { formatDate } from '../src/shared/booking.ts';
+import { formatDate, slotStartMs, type WaitlistEntry } from '../src/shared/booking.ts';
+import { googleCalendarUrl, reservationIcs } from './ics.ts';
+import { manageUrl, offerUrl } from './links.ts';
 import { VENUE, addressLine } from '../src/shared/venue.ts';
 import { appUrl } from './env.ts';
 import { button, detailCard, esc, layout, p } from './emailTemplate.ts';
@@ -20,6 +22,7 @@ export interface Mail {
   replyTo?: string;
   idempotencyKey?: string;
   headers?: Record<string, string>;
+  attachments?: { filename: string; content: string; content_type?: string }[]; // content is base64
 }
 
 const cfg = () => ({
@@ -53,6 +56,7 @@ async function deliver(mail: Mail): Promise<'sent' | 'retry' | 'fail'> {
         text: mail.text,
         ...(mail.replyTo ? { reply_to: mail.replyTo } : {}),
         ...(mail.headers ? { headers: mail.headers } : {}),
+        ...(mail.attachments ? { attachments: mail.attachments } : {}),
       }),
       signal: AbortSignal.timeout(8000),
     });
@@ -124,13 +128,15 @@ export function reservationMails(r: ReservationRecord): Mail[] {
   const when = formatDate(r.date);
   const seating = `${r.seating} ${VENUE.timeZoneLabel}`;
   const details = `${when} at ${seating}, ${partyText(r.party)}, ${r.experience}`;
-  const manage = `mailto:${c.team}?subject=${encodeURIComponent(`Booking ${r.id}`)}`;
+  const manage = manageUrl(r.id);
+  const needsReconfirm = slotStartMs(r.date, r.seating) - Date.parse(r.createdAt) > 48 * 3600_000;
 
   const guest: Mail = {
     to: r.email,
     replyTo: c.team,
     idempotencyKey: `res-guest-${r.id}`,
     subject: `Your reservation at Atelier Ochre (${r.id})`,
+    attachments: [{ filename: 'atelier-ochre-dinner.ics', content: Buffer.from(reservationIcs(r, manage)).toString('base64'), content_type: 'text/calendar; charset=utf-8; method=PUBLISH' }],
     text: [
       `Dear ${firstName(r.name)},`,
       '',
@@ -143,8 +149,10 @@ export function reservationMails(r: ReservationRecord): Mail[] {
       `Experience: ${r.experience}`,
       ...(r.notes ? ['', `Your note: ${r.notes}`] : []),
       '',
-      'To change or cancel, or to share dietary needs, reply to this email quoting your reference.',
-      'Please arrive a few minutes before your seating.',
+      `Change or cancel your booking any time before service: ${manage}`,
+      `Add to your calendar: ${googleCalendarUrl(r)}`,
+      ...(needsReconfirm ? ['', 'We will email you 48 hours before to ask you to reconfirm.'] : []),
+      'Please arrive a few minutes before your seating. To share dietary needs, reply to this email.',
       '',
       `Atelier Ochre, ${addressLine()}, ${VENUE.country}`,
     ].join('\n'),
@@ -168,9 +176,10 @@ export function reservationMails(r: ReservationRecord): Mail[] {
           true,
         ) +
         (r.notes ? p(`<span style="color:#a39b8e">Your note</span><br>${esc(r.notes)}`) : '') +
-        p('Please arrive a few minutes before your seating so we can greet you properly.') +
-        p('To change or cancel, or to tell us about dietary needs, simply reply to this email and quote your reference.') +
-        button(manage, 'Contact the team'),
+        button(manage, 'Change or cancel') +
+        p(`<a href="${esc(googleCalendarUrl(r))}" style="color:#e3a867">Add to Google Calendar</a>. A calendar file is attached for Apple and Outlook.`, 'margin-top:14px') +
+        (needsReconfirm ? p('We will email you 48 hours before the evening to ask you to reconfirm. This keeps every seat in use for guests who will dine.') : '') +
+        p('Please arrive a few minutes before your seating so we can greet you properly. To tell us about dietary needs, simply reply to this email.'),
     }),
   };
 
@@ -246,4 +255,192 @@ export function inquiryMail(i: { name: string; email: string; message: string })
         button(`mailto:${i.email}?subject=${encodeURIComponent('Your private dining enquiry')}`, 'Reply to guest'),
     }),
   };
+}
+
+// ---------------- lifecycle emails (cancel, change, reminders, waitlist) ----------------
+
+const clock = (ms: number) =>
+  new Intl.DateTimeFormat('en-GB', { timeZone: VENUE.timeZone, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(ms)) +
+  ` ${VENUE.timeZoneLabel}`;
+const slotText = (r: { date: string; seating: string }) => `${formatDate(r.date)} at ${r.seating} ${VENUE.timeZoneLabel}`;
+const teamTo = () => cfg().team;
+
+/** Reconfirmation must arrive this long before service, or the seat is released. */
+export const RECONFIRM_HOURS_BEFORE = 24;
+export const reconfirmDeadline = (r: ReservationRecord) => slotStartMs(r.date, r.seating) - RECONFIRM_HOURS_BEFORE * 3600_000;
+
+function simple(o: { to: string; subject: string; key: string; eyebrow: string; heading: string; preheader: string; lines: string[]; cta?: [string, string]; rows?: [string, string][]; textExtra?: string[] }): Mail {
+  return {
+    to: o.to,
+    replyTo: teamTo(),
+    idempotencyKey: o.key,
+    subject: o.subject,
+    text: [...o.lines, ...(o.rows ?? []).map(([k, v]) => `${k}: ${v}`), ...(o.cta ? ['', `${o.cta[1]}: ${o.cta[0]}`] : []), ...(o.textExtra ?? [])].join('\n'),
+    html: layout({
+      title: o.heading,
+      preheader: o.preheader,
+      eyebrow: o.eyebrow,
+      heading: o.heading,
+      body: o.lines.map((l) => p(esc(l))).join('') + (o.rows ? detailCard(o.rows) : '') + (o.cta ? button(o.cta[0], o.cta[1]) : ''),
+    }),
+  };
+}
+
+const rowsFor = (r: ReservationRecord): [string, string][] => [
+  ['Reference', r.id],
+  ['Date', formatDate(r.date)],
+  ['Seating', `${r.seating} ${VENUE.timeZoneLabel}`],
+  ['Guests', partyText(r.party)],
+];
+
+export function staffNote(subject: string, lines: string[], key: string): Mail {
+  return { to: teamTo(), idempotencyKey: key, subject, text: lines.join('\n'), html: layout({ title: subject, preheader: lines[0] ?? subject, eyebrow: 'Staff note', heading: subject, body: lines.map((l) => p(esc(l))).join('') }) };
+}
+
+export function cancelledMails(r: ReservationRecord, by: 'guest' | 'system' | 'staff'): Mail[] {
+  const why = by === 'system' ? 'It was released because it was not reconfirmed in time.' : 'Your cancellation is confirmed.';
+  return [
+    simple({
+      to: r.email,
+      key: `cancel-guest-${r.id}`,
+      subject: `Reservation ${r.id} cancelled`,
+      eyebrow: 'Reservation cancelled',
+      heading: 'Your reservation is cancelled',
+      preheader: `${slotText(r)}. ${why}`,
+      lines: [`Dear ${firstName(r.name)},`, why, 'We would love to host you another evening.'],
+      rows: rowsFor(r),
+      cta: [`${appUrl()}/#reserve`, 'Book another evening'],
+    }),
+    staffNote(`Cancelled ${r.id} (${by})`, [`${r.name} <${r.email}>`, `${slotText(r)}, ${partyText(r.party)}`, `Cancelled by: ${by}. Seats are back on sale.`], `cancel-staff-${r.id}`),
+  ];
+}
+
+export function changedMails(r: ReservationRecord, before: { date: string; seating: string; party: number }): Mail[] {
+  const manage = manageUrl(r.id);
+  return [
+    {
+      ...simple({
+        to: r.email,
+        key: `change-guest-${r.id}-${slotStartMs(r.date, r.seating)}-${r.party}`,
+        subject: `Reservation ${r.id} updated`,
+        eyebrow: 'Reservation updated',
+        heading: 'Your new details',
+        preheader: `Now ${slotText(r)}, ${partyText(r.party)}.`,
+        lines: [`Dear ${firstName(r.name)},`, 'Your reservation has been changed as follows.'],
+        rows: [...rowsFor(r), ['Previously', `${slotText(before)}, ${partyText(before.party)}`]],
+        cta: [manage, 'Manage booking'],
+      }),
+      attachments: [{ filename: 'atelier-ochre-dinner.ics', content: Buffer.from(reservationIcs(r, manage)).toString('base64'), content_type: 'text/calendar; charset=utf-8; method=PUBLISH' }],
+    },
+    staffNote(`Changed ${r.id}`, [`${r.name} <${r.email}>`, `Now: ${slotText(r)}, ${partyText(r.party)}`, `Was: ${slotText(before)}, ${partyText(before.party)}`], `change-staff-${r.id}-${slotStartMs(r.date, r.seating)}-${r.party}`),
+  ];
+}
+
+/** 48 hours out: ask the guest to reconfirm, with a deadline. */
+export function reminder48Mail(r: ReservationRecord): Mail {
+  const by = clock(reconfirmDeadline(r));
+  return simple({
+    to: r.email,
+    key: `r48-${r.id}`,
+    subject: `Please reconfirm your table at Atelier Ochre (${r.id})`,
+    eyebrow: 'Two days to go',
+    heading: 'Will you be joining us?',
+    preheader: `Reconfirm by ${by} to keep your seat.`,
+    lines: [`Dear ${firstName(r.name)},`, `We are looking forward to ${slotText(r)}. With only ${14} seats, every one matters, so please reconfirm by ${by}. If we do not hear from you, we will release the seat to a guest on our waitlist.`],
+    rows: rowsFor(r),
+    cta: [manageUrl(r.id), 'Reconfirm or change'],
+  });
+}
+
+export function nudge30Mail(r: ReservationRecord): Mail {
+  const by = clock(reconfirmDeadline(r));
+  return simple({
+    to: r.email,
+    key: `r30-${r.id}`,
+    subject: `Last chance to reconfirm (${r.id})`,
+    eyebrow: 'Last reminder',
+    heading: 'Your seat is held until ' + by,
+    preheader: `Reconfirm by ${by} or the seat is released.`,
+    lines: [`Dear ${firstName(r.name)},`, `We have not yet heard whether you are joining us on ${slotText(r)}. Please reconfirm by ${by}, or cancel if your plans have changed so another guest can take your seat.`],
+    rows: rowsFor(r),
+    cta: [manageUrl(r.id), 'Reconfirm or cancel'],
+  });
+}
+
+export function releasedMails(r: ReservationRecord): Mail[] {
+  return [
+    simple({
+      to: r.email,
+      key: `released-guest-${r.id}`,
+      subject: `Your reservation ${r.id} was released`,
+      eyebrow: 'Reservation released',
+      heading: 'We have released your seat',
+      preheader: 'We did not receive a reconfirmation in time.',
+      lines: [`Dear ${firstName(r.name)},`, 'We did not receive your reconfirmation, so your seat has been offered to another guest. If you still wish to dine with us, we would be glad to find you another evening.'],
+      rows: rowsFor(r),
+      cta: [`${appUrl()}/#reserve`, 'Book again'],
+    }),
+  ];
+}
+
+export function dayOfMail(r: ReservationRecord): Mail {
+  return simple({
+    to: r.email,
+    key: `r4-${r.id}`,
+    subject: `Tonight at Atelier Ochre: ${r.seating}`,
+    eyebrow: 'Tonight',
+    heading: 'We will see you this evening',
+    preheader: `${r.seating} ${VENUE.timeZoneLabel}, ${addressLine()}.`,
+    lines: [`Dear ${firstName(r.name)},`, `Your table is ready for ${r.seating} ${VENUE.timeZoneLabel}. We are at ${addressLine()}, ${VENUE.country}. Please arrive a few minutes early. If anything has changed, use the link below or reply to this email.`],
+    rows: rowsFor(r),
+    cta: [manageUrl(r.id), 'Manage booking'],
+  });
+}
+
+export function waitlistJoinedMails(e: WaitlistEntry, position: number): Mail[] {
+  const slot = `${formatDate(e.date)}${e.seating === 'any' ? '' : ` at ${e.seating} ${VENUE.timeZoneLabel}`}`;
+  return [
+    simple({
+      to: e.email,
+      key: `wl-join-${e.id}`,
+      subject: `You are on the Atelier Ochre waitlist (${e.id})`,
+      eyebrow: 'Waitlist',
+      heading: 'You are on the list',
+      preheader: `${slot}. We will email you the moment a seat opens.`,
+      lines: [`Dear ${firstName(e.name)},`, `That evening is fully booked, so we have added you to the waitlist. If a seat opens we will email you straight away and hold it for you for ${cfgMin()} minutes.`],
+      rows: [['Waitlist reference', e.id], ['Evening', slot], ['Guests', partyText(e.party)], ['Position', `${position}`]],
+    }),
+    staffNote(`Waitlist ${e.id}`, [`${e.name} <${e.email}>`, `${slot}, ${partyText(e.party)}, position ${position}`], `wl-join-staff-${e.id}`),
+  ];
+}
+
+const cfgMin = () => Number(process.env.WAITLIST_OFFER_MIN || 30);
+
+export function waitlistOfferMail(e: WaitlistEntry): Mail {
+  const until = clock(Date.parse(e.offerExpiresAt!));
+  const slot = `${formatDate(e.date)} at ${e.offerSeating} ${VENUE.timeZoneLabel}`;
+  return simple({
+    to: e.email,
+    key: `wl-offer-${e.id}-${e.offerExpiresAt}`,
+    subject: `A seat has opened at Atelier Ochre. Please reply by ${until}`,
+    eyebrow: 'A seat has opened',
+    heading: 'Your table is ready to claim',
+    preheader: `${slot} for ${partyText(e.party)}. Held for you until ${until}.`,
+    lines: [`Dear ${firstName(e.name)},`, `Good news: ${partyText(e.party)} can now join us on ${slot}. We are holding the seats for you until ${until}. After that they pass to the next guest.`],
+    rows: [['Evening', slot], ['Guests', partyText(e.party)], ['Held until', until]],
+    cta: [offerUrl(e.id), 'Claim your seat'],
+  });
+}
+
+export function waitlistOfferExpiredMail(e: WaitlistEntry): Mail {
+  return simple({
+    to: e.email,
+    key: `wl-expired-${e.id}`,
+    subject: 'Your waitlist offer has expired',
+    eyebrow: 'Waitlist',
+    heading: 'The offer has lapsed',
+    preheader: 'The seat was offered to the next guest.',
+    lines: [`Dear ${firstName(e.name)},`, 'We did not hear back in time, so the seats were offered to the next guest on the list. You are welcome to join the waitlist again or choose another evening.'],
+    cta: [`${appUrl()}/#reserve`, 'Choose another evening'],
+  });
 }

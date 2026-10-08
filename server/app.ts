@@ -9,6 +9,8 @@ import {
 } from '../src/shared/booking.ts';
 import * as store from './store.ts';
 import { createReservation } from './bookingService.ts';
+import { joinWaitlist } from './bookingActions.ts';
+import { registerPages } from './pages.ts';
 import { AiUnavailable, runAgent, type ChatTurn } from './agent/agent.ts';
 import { aiEnabled } from './agent/deepseek.ts';
 import { cleanText } from './agent/guardrails.ts';
@@ -100,6 +102,16 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
     if (out.status === 503) res.setHeader('Retry-After', '5');
     res.status(out.status).json({ error: out.message, ...(out.fields ? { fields: out.fields } : {}) });
   });
+
+  app.post('/api/waitlist', reservationLimits, async (req: Request, res: Response) => {
+    if (req.body && typeof req.body.website === 'string' && req.body.website.trim()) return res.status(201).json({ id: 'WL-00000000', position: 1 });
+    const out = await joinWaitlist(req.body);
+    if (out.ok) return res.status(201).json({ id: out.id, position: out.position });
+    res.status(out.status).json({ error: out.message, ...(out.fields ? { fields: out.fields } : {}) });
+  });
+
+  // Self-service pages linked from emails: manage a booking, claim a waitlist seat.
+  registerPages(app, rateLimit([40, 60_000]));
 
   app.post('/api/newsletter', rateLimit([6, 60_000], [20, 3_600_000]), async (req, res) => {
     if (req.body && typeof req.body.website === 'string' && req.body.website.trim()) return res.status(201).json({ ok: true });

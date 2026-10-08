@@ -13,6 +13,7 @@ export const VENUE = {
   countryCode: 'MY',
   timeZone: 'Asia/Kuala_Lumpur',
   timeZoneLabel: 'MYT',
+  utcOffset: '+08:00', // Malaysia has no daylight saving, so a fixed offset is exact
   phone: '' as string, // e.g. '+60 3 1234 5678'
   email: 'reservations@atelierochre.com',
   hours: { days: 'Wednesday – Sunday', dinner: '17:30 – 23:30', closed: 'Closed Monday & Tuesday' },

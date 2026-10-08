@@ -248,3 +248,29 @@ test('the bot cannot claim a booking that did not happen', async () => {
   assert.ok(!r.booking);
   assert.match(r.text, /have not completed a booking/i);
 });
+
+// ---- waitlist through the concierge ----
+test('concierge can add a guest to the waitlist for a full night, only with consent', async () => {
+  reset();
+  const { createReservation } = await import('../server/bookingService.ts');
+  const night = upcomingOpenDates(todayLocal(), 40)[30];
+  const fill = await createReservation({ date: night, seating: '17:30', party: 14, experience: '11-Course Signature Tasting', name: 'Full House', email: 'fullhouse@example.com', consent: true }, 'form');
+  assert.ok(fill.ok);
+  const wl = { date: night, seating: '17:30', party: 2, experience: '11-Course Signature Tasting', name: 'Wendy Waits', email: 'wendy@example.com' };
+
+  script.push(use(call('join_waitlist', { ...wl, consent: false })), say('May I add you to the waitlist? Do you agree we may contact you?'));
+  await runAgent([user('put me on the waitlist')], null, '10.3.3.1');
+  assert.match(toolResults().at(-1).error, /agree/i);
+
+  script.push(use(call('join_waitlist', { ...wl, consent: true })), say('You are on the list.'));
+  await runAgent([user('yes, I agree')], null, '10.3.3.1');
+  const ok = toolResults().at(-1);
+  assert.ok(ok.ok && /^WL-/.test(ok.waitlistReference) && ok.position === 1);
+  await settle(1);
+  assert.ok(emails.some((e) => e.to === 'wendy@example.com' && /waitlist/i.test(e.subject)));
+
+  // a night with room is refused: they should simply book
+  script.push(use(call('join_waitlist', { ...wl, date: upcomingOpenDates(todayLocal(), 40)[31], consent: true })), say('Seats are free, let us book.'));
+  await runAgent([user('waitlist please')], null, '10.3.3.1');
+  assert.equal(toolResults().at(-1).ok, false);
+});
