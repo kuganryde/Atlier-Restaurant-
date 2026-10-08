@@ -11,7 +11,7 @@ process.env.MAIL_RATE_PER_SEC = '1000';
 process.env.AI_BOOKINGS_PER_IP_DAY = '3';
 const { runAgent } = await import('../server/agent/agent.ts');
 const store = await import('../server/store.ts');
-const { upcomingOpenDates, todayLocal } = await import('../src/shared/booking.ts');
+const { upcomingOpenDates, todayLocal, formatDate } = await import('../src/shared/booking.ts');
 
 // ---- scripted DeepSeek + Resend ----
 type Reply = { content?: string | null; tool_calls?: { id: string; type: 'function'; function: { name: string; arguments: string } }[] };
@@ -67,7 +67,6 @@ test('full booking flow: prepare, wait for the guest, confirm, email sent', asyn
   assert.ok(t1.pending && t1.actions?.[0].label === 'Confirm booking' && !t1.booking);
   assert.equal(store.availability(d.date).find((s) => s.seating === '20:45')!.seatsLeft, 14, 'nothing booked yet');
 
-  script.push(use(call('confirm_reservation')), say('Done! Your reference is shown below.'));
   const t2 = await runAgent([user('Book 2'), bot('Here is your booking. Reply yes to confirm.'), user('Yes, please confirm my booking.')], t1.pending!, '10.0.0.2');
   assert.match(t2.booking!.id, /^AO-[0-9A-F]{8}$/);
   assert.equal(t2.pending, null);
@@ -125,9 +124,7 @@ test('GUARDRAIL: a confirmation token is single use', async () => {
   script.push(use(call('prepare_reservation', d)), say('Reply yes.'));
   const t1 = await runAgent([user('book')], null, '10.0.0.6');
   const convo = [user('book'), bot('Reply yes.'), user('yes')];
-  script.push(use(call('confirm_reservation')), say('Booked.'));
   assert.ok((await runAgent(convo, t1.pending!, '10.0.0.6')).booking);
-  script.push(use(call('confirm_reservation')), say('Already done.'));
   const again = await runAgent(convo, t1.pending!, '10.0.0.6');
   assert.ok(!again.booking);
 });
@@ -152,7 +149,6 @@ test('GUARDRAIL: AI bookings per IP are capped per day', async () => {
     const d = details({ date: dates[6 + (i % 4)], seating: '17:30', email: `cap${i}@example.com` });
     script.push(use(call('prepare_reservation', d)), say('Reply yes.'));
     const t1 = await runAgent([user('book')], null, ip);
-    script.push(use(call('confirm_reservation')), say('ok'));
     results.push(!!(await runAgent([user('book'), bot('Reply yes.'), user('yes')], t1.pending!, ip)).booking);
   }
   assert.deepEqual(results, [true, true, true, false]);
@@ -174,16 +170,16 @@ test('GUARDRAIL: model output is cleaned (HTML, foreign links, secret-shaped str
 
 test('suggests alternatives when a seating is full', async () => {
   reset();
-  const d = details({ date: dates[7], party: 14, seating: '17:30', email: 'big@example.com' });
+  const d = details({ date: dates[4], party: 14, seating: '17:30', email: 'big@example.com' }); // a night/seating no other test touches
   // fill it first
   script.push(use(call('prepare_reservation', d)), say('Reply yes.'));
   const t1 = await runAgent([user('book')], null, '10.1.1.1');
-  script.push(use(call('confirm_reservation')), say('ok'));
-  await runAgent([user('book'), bot('Reply yes.'), user('yes')], t1.pending!, '10.1.1.1');
-  script.push(use(call('suggest_alternatives', { date: dates[7], party: 2, seating: '17:30' })), say('Try another night.'));
+  const r1 = await runAgent([user('book'), bot('Reply yes.'), user('yes')], t1.pending!, '10.1.1.1');
+  script.push(use(call('suggest_alternatives', { date: dates[4], party: 2, seating: '17:30' })), say('Try another night.'));
   await runAgent([user('anything else on that night at 17:30?')], null, '10.1.1.2');
   const slots = toolResults().at(-1).slots as string[];
-  assert.ok(slots.length > 0 && slots.every((s) => !s.includes(`${dates[7]} 17:30`)));
+  assert.ok(r1.booking, 'the seating really was filled first');
+  assert.ok(slots.length > 0 && slots.every((s) => !s.includes(`${formatDate(dates[4])} 17:30`)));
 });
 
 test('a model that never stops calling tools is cut off after a bounded number of steps', async () => {
@@ -192,4 +188,63 @@ test('a model that never stops calling tools is cut off after a bounded number o
   const r = await runAgent([user('hours?')], null, '10.1.1.3');
   assert.ok(modelCalls.length <= 5);
   assert.ok(r.text.length > 0);
+});
+
+// ---- the "I said yes but it never registered" failure ----
+const { isAffirmative } = await import('../server/agent/guardrails.ts');
+
+test('a plain yes is recognised even with extra words, but real objections are not', () => {
+  for (const yes of ['yes', 'Yes, please confirm my booking.', 'yes, no allergies', "Yes please, I don't need anything else", 'ok book it', 'Confirm', 'Ya, boleh']) assert.ok(isAffirmative(yes), yes);
+  for (const no of ['no', 'no, change the date instead', 'yes but change the time', "I'm not ok with that", 'wait, wrong email', 'cancel']) assert.ok(!isAffirmative(no), no);
+});
+
+test('server completes a prepared booking on "yes" even if the model would just chat', async () => {
+  reset();
+  const d = details({ date: dates[8], email: 'det@example.com' });
+  script.push(use(call('prepare_reservation', d)), say('Reply yes to confirm.'));
+  const t1 = await runAgent([user('book it')], null, '10.2.2.1');
+  script.length = 0;
+  script.push(say('Great, noted!')); // a model that forgets to call the tool
+  const r = await runAgent([user('book it'), bot('Reply yes to confirm.'), user('Yes, no allergies')], t1.pending!, '10.2.2.1');
+  assert.match(r.booking!.id, /^AO-/);
+  assert.match(r.text, /confirmed/i);
+  assert.equal(modelCalls.length, 2, 'no extra model call was needed for the confirmation turn');
+});
+
+test('model that asks for confirmation without preparing is corrected, so the yes can attach', async () => {
+  reset();
+  const d = details({ date: dates[9], email: 'fix@example.com' });
+  script.push(say('Here are your details... Please reply yes to confirm this booking.'));
+  script.push(use(call('prepare_reservation', d)), say('Here is your summary. Reply yes to confirm.'));
+  const r = await runAgent([user('book Saturday for 2')], null, '10.2.2.2');
+  assert.ok(r.pending && r.actions?.length, 'a signed pending booking now exists');
+  assert.equal(modelCalls.length, 3);
+});
+
+test("recovery: guest said yes to a summary that was never prepared (the reported loop), details match what they saw", async () => {
+  reset();
+  const d = details({ date: dates[10], seating: '17:30', party: 2, name: 'Kugan', email: 'kugan.aj@gmail.com' });
+  const shown = `Saturday 10 October 2026, 17:30, party of 2, 11-Course Signature Tasting, Kugan, kugan.aj@gmail.com. Please reply "yes" to confirm this booking.`;
+  script.push(use(call('prepare_reservation', d)), use(call('confirm_reservation')), say('Booked!'));
+  const r = await runAgent([user('book for 2 at 17:30'), bot(shown), user('yes')], null, '10.2.2.3');
+  assert.match(r.booking!.id, /^AO-/);
+  await settle(2);
+  assert.ok(emails.some((e) => e.to === 'kugan.aj@gmail.com'), 'confirmation email sent to the guest');
+});
+
+test('GUARDRAIL: recovery does not apply when the summary the guest saw differs from what is being booked', async () => {
+  reset();
+  const d = details({ date: dates[11], seating: '20:45', email: 'other@example.com' });
+  const shown = 'Friday, 17:30, party of 2, someone-else@example.com. Please reply yes to confirm.';
+  script.push(use(call('prepare_reservation', d)), use(call('confirm_reservation')), say('Sorry, let me re-check with you.'));
+  const r = await runAgent([user('book'), bot(shown), user('yes')], null, '10.2.2.4');
+  assert.ok(!r.booking);
+});
+
+test('the bot cannot claim a booking that did not happen', async () => {
+  reset();
+  script.push(say('Wonderful! Your reservation is confirmed for Saturday.'));
+  const r = await runAgent([user('hi')], null, '10.2.2.5');
+  assert.ok(!r.booking);
+  assert.match(r.text, /have not completed a booking/i);
 });
