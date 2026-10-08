@@ -1,88 +1,56 @@
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", "Satoshi", -apple-system, BlinkMacSystemFont, sans-serif;
-  --font-serif: "Cormorant Garamond", "Cabinet Grotesk", Georgia, serif;
-  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Hanken Grotesk", system-ui, -apple-system, sans-serif;
+  --font-serif: "Newsreader", Georgia, serif;
+  --font-script: "Pinyon Script", cursive;
+  --color-ink: #11100e;
+  --color-ink-2: #15130f;
+  --color-ink-3: #171513;
+  --color-ivory: #f3efe6;
+  --color-ivory-hi: #f8f3e9;
+  --color-body: #d8d1c5;
+  --color-muted: #b8b0a4;
+  --color-faint: #a39b8e;
+  --color-ochre: #d9954a;
+  --color-ochre-hi: #e3a867;
+  --color-ochre-lo: #b87f3e;
+  --color-line: #2a2520;
+  --color-line-gold: #6b5638;
 }
 
-:root {
-  color-scheme: dark;
-}
+:root { color-scheme: dark; }
 
+html { scroll-behavior: smooth; scroll-padding-top: 80px; }
 body {
+  margin: 0;
   font-family: var(--font-sans);
-  background-color: #0c0b09;
-  color: #ede7dc;
+  background: var(--color-ink);
+  color: var(--color-ivory);
   overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
 }
+::selection { background: var(--color-ochre); color: #17110a; }
+:focus-visible { outline: 2px solid var(--color-ochre-hi); outline-offset: 3px; }
 
-h1, h2, h3, h4, .font-display, .font-serif {
-  font-family: var(--font-serif);
-  letter-spacing: -0.015em;
-}
+.font-display { font-family: var(--font-serif); letter-spacing: -0.02em; }
 
-/* Luxury button glow & atmospheric shadows */
-.btn-ochre-glow {
-  background: linear-gradient(135deg, #d49e47 0%, #b84a28 100%);
-  box-shadow: 0 0 25px rgba(212, 158, 71, 0.35), inset 0 1px 1px rgba(255, 255, 255, 0.3);
+.btn-ochre {
+  background: linear-gradient(135deg, #e8963f, #c9692a);
+  color: #1a1109;
+  box-shadow: 0 0 36px rgba(232, 150, 63, 0.35);
+  transition: filter .2s, transform .2s;
 }
+.btn-ochre:hover { filter: brightness(1.1); transform: translateY(-1px); }
+.btn-ochre:disabled { filter: grayscale(.6) brightness(.8); cursor: not-allowed; transform: none; }
 
-.btn-ochre-glow:hover {
-  background: linear-gradient(135deg, #e5a93c 0%, #c8532a 100%);
-  box-shadow: 0 0 35px rgba(229, 169, 60, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.4);
-}
+.marquee-track { display: flex; width: max-content; animation: marquee 36s linear infinite; }
+@keyframes marquee { to { transform: translateX(-50%); } }
+@keyframes ember { 0%, 100% { opacity: .85; } 50% { opacity: 1; } }
+.glow { animation: ember 5s ease-in-out infinite; }
 
-.btn-gold-outline {
-  border: 1px solid rgba(212, 158, 71, 0.4);
-  background: rgba(212, 158, 71, 0.08);
-  transition: all 0.3s ease;
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .marquee-track, .glow { animation: none; }
+  * { transition-duration: 0.01ms !important; }
 }
-
-.btn-gold-outline:hover {
-  border-color: #d49e47;
-  background: rgba(212, 158, 71, 0.18);
-  box-shadow: 0 0 20px rgba(212, 158, 71, 0.25);
-}
-
-/* Sacred Jali lattice pattern overlay */
-.bg-jali-pattern {
-  background-color: #0b0907;
-  background-image: radial-gradient(rgba(212, 158, 71, 0.12) 1px, transparent 1px),
-                    radial-gradient(rgba(184, 74, 40, 0.08) 1px, transparent 1px);
-  background-size: 32px 32px;
-  background-position: 0 0, 16px 16px;
-}
-
-/* Architectural grid line background */
-.bg-grid-lines {
-  background-size: 80px 80px;
-  background-image: 
-    linear-gradient(to right, rgba(212, 158, 71, 0.03) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(212, 158, 71, 0.03) 1px, transparent 1px);
-}
-
-/* Custom scrollbar */
-::-webkit-scrollbar {
-  width: 5px;
-}
-::-webkit-scrollbar-track {
-  background: #0a0807;
-}
-::-webkit-scrollbar-thumb {
-  background: #2a201a;
-  border-radius: 9999px;
-}
-::-webkit-scrollbar-thumb:hover {
-  background: #d49e47;
-}
-
-@keyframes pulse-subtle {
-  0%, 100% { opacity: 0.9; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.02); }
-}
-
-.animate-pulse-subtle {
-  animation: pulse-subtle 4s ease-in-out infinite;
-}
-

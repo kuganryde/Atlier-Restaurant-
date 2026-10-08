@@ -1,0 +1,52 @@
+import { ArrowRight } from 'lucide-react';
+
+export function Hero() {
+  return (
+    <section
+      id="top"
+      aria-labelledby="hero-h"
+      className="relative flex min-h-[760px] items-center justify-center overflow-hidden border-b border-line px-6 py-24"
+    >
+      <div
+        aria-hidden
+        className="glow absolute inset-0"
+        style={{
+          background:
+            'radial-gradient(60% 55% at 50% 100%, rgba(217,119,54,.28), rgba(17,16,14,0) 70%), radial-gradient(40% 40% at 50% 40%, rgba(217,149,74,.07), rgba(17,16,14,0) 70%)',
+        }}
+      />
+      <div aria-hidden className="absolute inset-y-0 left-[68px] hidden w-px bg-line lg:block" />
+      <div aria-hidden className="absolute inset-y-0 right-[68px] hidden w-px bg-line lg:block" />
+      <div className="relative flex max-w-5xl flex-col items-center text-center">
+        <p className="mb-7 text-[13px] font-medium uppercase tracking-[.34em] text-ochre-hi">Hyper-Seasonal Gastronomy</p>
+        <h1
+          id="hero-h"
+          className="font-display text-[clamp(2.5rem,5.4vw,4.75rem)] font-light leading-[1.08] text-[#f6f1e7]"
+        >
+          Culinary Artistry Forged in Fire &amp; Wild Botanicals
+        </h1>
+        <p className="mt-8 max-w-[640px] text-lg font-light leading-relaxed text-muted">
+          An eleven-course progression honouring minimalist sensibilities, living fermentation and open-hearth ritual.
+        </p>
+        <div className="mt-11 flex flex-wrap justify-center gap-4">
+          <a
+            href="#reserve"
+            className="btn-ochre inline-flex min-h-[52px] items-center gap-2.5 rounded-full px-8 text-xs font-semibold uppercase tracking-[.16em]"
+          >
+            Reserve Tasting Journey <ArrowRight size={16} aria-hidden />
+          </a>
+          <a
+            href="#repertoire"
+            className="inline-flex min-h-[52px] items-center rounded-full border border-[#3e3630] bg-[#181614]/50 px-8 text-xs font-medium uppercase tracking-[.16em] transition-colors hover:border-[#6b5a44] hover:bg-[#221e1a]"
+          >
+            Explore Solstice Menu
+          </a>
+        </div>
+        <p className="mt-16 text-xs uppercase tracking-[.2em] text-faint">
+          Dinner 17:30 – 23:30 &nbsp;·&nbsp; 14 seats at the counter
+        </p>
+      </div>
+      <span className="absolute bottom-8 right-6 text-[11px] tracking-[.2em] text-faint sm:right-24">01 / 06</span>
+    </section>
+  );
+}
