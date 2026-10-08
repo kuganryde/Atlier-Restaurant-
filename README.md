@@ -56,3 +56,14 @@ npm run build && npm start   # production server (serves dist/ + API, strict CSP
 - **Reminders** (`server/bookingActions.ts` `tick`, run every 30s, idempotent across restarts because each send is recorded as an event): 48h before, ask the guest to reconfirm by T-24h; a final nudge at T-30h; at T-24h an unconfirmed seat is released (disable with `AUTO_RELEASE_UNCONFIRMED=false`); a day-of reminder 4h before. A booking made inside the 48h window needs no reconfirmation.
 - **Waitlist.** When a night is full the booking dialog (and the concierge, via `join_waitlist`) offers the waitlist ("either seating" allowed). When seats open (cancel, change, auto-release, declined or expired offer) they go to the first waiting guests whose party fits, and **are held** for `WAITLIST_OFFER_MIN` minutes (default 30): nobody else can book them meanwhile. The guest claims them from the emailed link, which becomes a normal booking; if they decline or ignore it, the next guest is offered the seats.
 - Booking changes are appended to `reservation-events.jsonl` and the waitlist to `waitlist.jsonl` in `DATA_DIR`. Signed links use `UNSUBSCRIBE_SECRET`; set it in production or links die on restart.
+
+## Staff dashboard (`/staff`)
+
+Set `STAFF_PASSWORD` (12+ characters) in the environment to switch it on. Without it, `/staff` returns 404, so a forgotten variable can never expose an open admin page. Rotating the password signs everyone out.
+
+- **Service view per night:** covers, seats left per seating, who is unconfirmed, dietary flags (from guest notes), staff notes, waitlist with live offers, and a 10-night outlook.
+- **Actions:** mark arrived or no-show (with undo), private staff notes, cancel on a guest's behalf (guest is emailed and the waitlist is offered the seats), and add phone or walk-in bookings through the same capacity rules as the website.
+- **Last 30 days:** covers, marked arrivals and no-shows, and seats auto-released, the numbers that show what the system is saving.
+- **CSV export** per night (formula-injection safe) and a print-friendly layout.
+- **Daily service brief:** emailed to `MAIL_TO_RESERVATIONS` each service day from `STAFF_BRIEF_HOUR` (default 10:00 venue time), once per day.
+- **Security:** signed HttpOnly SameSite=Strict session cookie (12h, `Secure` in production), CSRF token on every action, constant-time password check, per-address and global sign-in limits, `no-store` and `noindex` headers, all guest text escaped. Attendance and notes are events in the same append-only log, so they survive restarts like everything else.
