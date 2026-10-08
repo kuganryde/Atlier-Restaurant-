@@ -14,13 +14,14 @@ const server = createApp().listen(0);
 const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 const realFetch = globalThis.fetch;
 const sent: any[] = [];
-globalThis.fetch = (async (url: any, init: any) => {
+const recordingFetch = (async (url: any, init: any) => {
   if (String(url).startsWith('https://api.resend.com')) {
     sent.push({ headers: init.headers, body: JSON.parse(init.body) });
     return new Response('{"id":"x"}', { status: 200 });
   }
   return realFetch(url, init);
 }) as typeof fetch;
+globalThis.fetch = recordingFetch;
 after(() => { server.close(); fs.rmSync(process.env.DATA_DIR!, { recursive: true, force: true }); });
 
 const post = (url: string, body: unknown) => realFetch(base + url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -60,4 +61,31 @@ test('inquiry goes to events with reply-to; Resend failure does not fail the req
   globalThis.fetch = (async (url: any, init: any) => String(url).startsWith('https://api.resend.com') ? new Response('boom', { status: 500 }) : realFetch(url, init)) as typeof fetch;
   const still = await post('/api/inquiries', { name: 'Grace', email: 'g@example.com', message: 'Second enquiry for the salon' });
   assert.equal(still.status, 201);
+});
+
+test('welcome email carries a working signed unsubscribe link and one-click headers', async () => {
+  globalThis.fetch = recordingFetch; // an earlier test swaps in a failing Resend
+  sent.length = 0;
+  await post('/api/newsletter', { email: 'unsub@example.com' });
+  await settle();
+  const m = sent[0].body;
+  assert.equal(m.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
+  const url = new URL(m.headers['List-Unsubscribe'].slice(1, -1));
+  assert.ok(m.html.includes('Unsubscribe') && m.text.includes(url.pathname));
+  const local = base + url.pathname + url.search;
+
+  // GET only shows a confirmation page and changes nothing
+  assert.equal((await realFetch(local)).status, 200);
+  // tampered token is refused
+  assert.equal((await realFetch(local.replace(/t=\w/, 't=0'))).status, 400);
+  // POST (one-click) unsubscribes
+  const done = await realFetch(local, { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: 'List-Unsubscribe=One-Click' });
+  assert.equal(done.status, 200);
+  assert.match(await done.text(), /unsubscribed/i);
+
+  // re-subscribing afterwards sends a fresh welcome
+  sent.length = 0;
+  await post('/api/newsletter', { email: 'unsub@example.com' });
+  await settle();
+  assert.equal(sent.length, 1);
 });

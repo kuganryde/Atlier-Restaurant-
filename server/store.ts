@@ -80,11 +80,30 @@ export function book(input: ReservationInput): Promise<BookResult> {
   });
 }
 
+// The newsletter file is an event log: `{email, createdAt}` subscribes,
+// `{email, unsubscribedAt}` unsubscribes. The latest event per address wins,
+// so history is kept and someone can re-subscribe later.
+type NewsEvent = { email: string; createdAt?: string; unsubscribedAt?: string };
+
+function isActive(email: string): boolean {
+  let active = false;
+  for (const e of readLines<NewsEvent>(NEWS_FILE)) if (e.email === email) active = !e.unsubscribedAt;
+  return active;
+}
+
 export function subscribe(email: string): Promise<{ created: boolean }> {
   return serial(() => {
-    const exists = readLines<{ email: string }>(NEWS_FILE).some((r) => r.email === email);
-    if (!exists) append(NEWS_FILE, { email, createdAt: new Date().toISOString() });
-    return { created: !exists };
+    if (isActive(email)) return { created: false };
+    append(NEWS_FILE, { email, createdAt: new Date().toISOString() });
+    return { created: true };
+  });
+}
+
+export function unsubscribe(email: string): Promise<{ removed: boolean }> {
+  return serial(() => {
+    if (!isActive(email)) return { removed: false };
+    append(NEWS_FILE, { email, unsubscribedAt: new Date().toISOString() });
+    return { removed: true };
   });
 }
 

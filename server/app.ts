@@ -10,6 +10,7 @@ import {
 } from '../src/shared/booking.ts';
 import * as store from './store.ts';
 import { inquiryMail, newsletterMail, reservationMails, send } from './mail.ts';
+import { confirmPage, donePage, invalidPage, unsubscribeUrl, verifyToken } from './unsubscribe.ts';
 
 /** Tiny fixed-window limiter per IP. Use a shared store (Redis) if you scale past one instance. */
 function rateLimit(max: number, windowMs = 60_000) {
@@ -92,6 +93,7 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
   app.set('trust proxy', 1);
   app.use(securityHeaders(isProd));
   app.use(express.json({ limit: '16kb' }));
+  app.use(express.urlencoded({ extended: false, limit: '2kb' }));
 
   const ai = process.env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }) : null;
 
@@ -140,12 +142,31 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
     if (!email) return res.status(422).json({ error: 'Enter a valid email address.' });
     try {
       const { created } = await store.subscribe(email);
-      if (created) void send(newsletterMail(email)); // only first signup, so the form can't be used to spam an address
+      if (created) void send(newsletterMail(email, unsubscribeUrl(email))); // only first signup, so the form can't be used to spam an address
       // Same response whether new or existing: avoids leaking who is subscribed.
       res.status(201).json({ ok: true });
     } catch (err) {
       console.error('newsletter failed', err);
       res.status(500).json({ error: 'Could not subscribe right now. Please try again later.' });
+    }
+  });
+
+  // Unsubscribe: GET shows a confirm page, POST performs it (also serves RFC 8058 one-click from mail clients).
+  app.get('/unsubscribe', rateLimit(30), (req, res) => {
+    const e = String(req.query.e ?? '').toLowerCase();
+    const t = String(req.query.t ?? '');
+    res.type('html').status(verifyToken(e, t) ? 200 : 400).send(verifyToken(e, t) ? confirmPage(e, t) : invalidPage());
+  });
+  app.post('/unsubscribe', rateLimit(30), async (req, res) => {
+    const e = String(req.body?.e ?? req.query.e ?? '').toLowerCase();
+    const t = String(req.body?.t ?? req.query.t ?? '');
+    if (!verifyToken(e, t)) return res.type('html').status(400).send(invalidPage());
+    try {
+      await store.unsubscribe(e);
+      res.type('html').send(donePage());
+    } catch (err) {
+      console.error('unsubscribe failed', err);
+      res.status(500).type('html').send(invalidPage());
     }
   });
 
