@@ -77,3 +77,12 @@ test('per-IP reservation limit returns 429 with Retry-After', async () => {
   assert.equal(last!.status, 429);
   assert.ok(Number(last!.headers.get('retry-after')) >= 1);
 });
+
+test('security.txt tells researchers where to report a problem', async () => {
+  const r = await fetch(`${base}/.well-known/security.txt`);
+  assert.equal(r.status, 200);
+  assert.match(r.headers.get('content-type') ?? '', /text\/plain/);
+  const t = await r.text();
+  assert.match(t, /^Contact: mailto:\S+@\S+/m);
+  assert.match(t, /^Expires: \d{4}-\d{2}-\d{2}T/m);
+});

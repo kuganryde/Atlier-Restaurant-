@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CheckCircle2, MessageSquare, Send, X } from 'lucide-react';
 import { api, ApiError } from '../lib/api.ts';
+import { humanToken } from '../lib/turnstile.ts';
 import { formatDate } from '../shared/booking.ts';
 
 interface Msg {
@@ -31,6 +32,28 @@ const GREETING: Msg = {
 };
 const STARTERS = ['What is on the menu?', 'Book a table', 'Vegetarian options', 'Private dining'];
 
+// One human check opens the chat for a while (the server hands back a short-lived pass).
+let chatPass: string | undefined;
+async function ensurePass(): Promise<string | undefined> {
+  if (chatPass) return chatPass;
+  const token = await humanToken();
+  if (token === undefined) return undefined; // no check configured on this server
+  chatPass = (await api.post<{ pass: string }>('/api/chat/pass', { turnstileToken: token })).pass;
+  return chatPass;
+}
+async function sendChat(messages: Msg[], pending: string | null | undefined): Promise<Reply> {
+  for (let attempt = 0; ; attempt++) {
+    const pass = await ensurePass();
+    try {
+      return await api.post<Reply>('/api/chat', { messages, pending }, pass ? { 'X-Chat-Pass': pass } : undefined);
+    } catch (err) {
+      // An expired pass: verify again once, transparently.
+      if (attempt === 0 && (err as ApiError).status === 401) { chatPass = undefined; continue; }
+      throw err;
+    }
+  }
+}
+
 export function Concierge() {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([GREETING]);
@@ -58,13 +81,13 @@ export function Concierge() {
     setMsgs(next); setBusy(true); setError(''); setActions([]);
     try {
       // The greeting is UI-only; the API wants a conversation that starts with the guest.
-      const r = await api.post<Reply>('/api/chat', { messages: next.slice(1), pending });
+      const r = await sendChat(next.slice(1), pending);
       setMsgs([...next, { role: 'assistant', content: r.text || 'Sorry, I have nothing to add there.' }]);
       setPending(r.pending ?? null);
       setActions(r.actions ?? []);
       if (r.booking) setBooking(r.booking);
     } catch (err) {
-      setError((err as ApiError).message);
+      setError((err as Error).message);
     } finally {
       setBusy(false);
     }

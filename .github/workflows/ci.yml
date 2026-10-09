@@ -16,6 +16,11 @@ jobs:
       - run: bun run lint
       - run: bun run test
       - run: bun run build
-      - name: Dependency audit
-        run: npm audit --omit=dev --audit-level=high
+      # Reads bun.lock (what actually ships). The old `npm audit` step could not run here (no npm
+      # lockfile) and was allowed to fail, so it never checked anything. Now a high or critical
+      # advisory in a production dependency fails the build.
+      - name: Dependency audit (production, blocking at high)
+        run: bun audit --prod --audit-level=high
+      - name: Dependency audit (all, informational)
+        run: bun audit
         continue-on-error: true

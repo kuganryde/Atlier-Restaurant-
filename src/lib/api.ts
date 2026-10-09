@@ -18,5 +18,5 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   get: <T>(url: string) => request<T>(url),
-  post: <T>(url: string, data: unknown) => request<T>(url, { method: 'POST', body: JSON.stringify(data) }),
+  post: <T>(url: string, data: unknown, headers?: Record<string, string>) => request<T>(url, { method: 'POST', body: JSON.stringify(data), headers }),
 };

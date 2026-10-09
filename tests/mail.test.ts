@@ -50,12 +50,53 @@ test('booking emails the guest and the team, with escaped HTML', async () => {
   assert.equal(team.body.reply_to, 'ada@example.com');
 });
 
-test('newsletter welcome is sent once per address', async () => {
+/** Pulls the confirm link out of a double opt-in email and returns it as a local URL. */
+const confirmLink = (m: any) => {
+  const url = new URL(/https?:\/\/\S+\/newsletter\/confirm\?\S+/.exec(m.body.text)![0]);
+  return base + url.pathname + url.search;
+};
+const form = { 'Content-Type': 'application/x-www-form-urlencoded' };
+
+test('newsletter is double opt-in: one confirmation email, one welcome after confirming', async () => {
   sent.length = 0;
   await post('/api/newsletter', { email: 'n@example.com' });
-  await post('/api/newsletter', { email: 'n@example.com' });
+  await post('/api/newsletter', { email: 'n@example.com' }); // a repeat does not email the address again
   await settle();
   assert.equal(sent.length, 1);
+  assert.match(sent[0].body.subject, /confirm/i);
+  assert.ok(!/welcome/i.test(sent[0].body.subject), 'no welcome before confirming');
+  const link = confirmLink(sent[0]);
+
+  assert.equal((await realFetch(link)).status, 200); // GET only shows the button
+  await settle();
+  assert.equal(sent.length, 1, 'a GET (mail scanner prefetch) subscribes nobody');
+  const bad = link.replace(/t=(\w)/, (_m, c) => 't=' + (c === '0' ? '1' : '0'));
+  assert.equal((await realFetch(bad)).status, 400);
+  assert.equal((await realFetch(bad, { method: 'POST', headers: form, body: new URLSearchParams({ e: 'n@example.com', t: 'x'.repeat(32) }) })).status, 400);
+
+  const u = new URL(link);
+  const confirm = () => realFetch(base + '/newsletter/confirm', { method: 'POST', headers: form, body: new URLSearchParams({ e: u.searchParams.get('e')!, t: u.searchParams.get('t')! }) });
+  const ok = await confirm();
+  assert.equal(ok.status, 200);
+  assert.match(await ok.text(), /subscribed/i);
+  await settle(2);
+  assert.equal(sent.length, 2);
+  assert.match(sent[1].body.subject, /welcome/i);
+  await confirm(); // confirming twice does not send a second welcome
+  await settle(2);
+  assert.equal(sent.length, 2);
+});
+
+test('someone else typing your address subscribes nobody until the owner confirms', async () => {
+  sent.length = 0;
+  const r = await post('/api/newsletter', { email: 'victim@example.com' });
+  assert.equal(r.status, 201);
+  await settle();
+  assert.equal(sent.length, 1);
+  assert.ok(/confirm/i.test(sent[0].body.subject));
+  const sub = fs.readFileSync(path.join(process.env.DATA_DIR!, 'newsletter.jsonl'), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
+  assert.ok(sub.some((e) => e.email === 'victim@example.com' && e.requestedAt));
+  assert.ok(!sub.some((e) => e.email === 'victim@example.com' && e.createdAt), 'not subscribed without confirming');
 });
 
 test('inquiry goes to events with reply-to; Resend failure does not fail the request', async () => {
@@ -77,9 +118,18 @@ test('inquiry goes to events with reply-to; Resend failure does not fail the req
 test('welcome email carries a working signed unsubscribe link and one-click headers', async () => {
   globalThis.fetch = recordingFetch; // an earlier test swaps in a failing Resend
   sent.length = 0;
-  await post('/api/newsletter', { email: 'unsub@example.com' });
-  await settle();
+  const signup = async (email: string) => {
+    await post('/api/newsletter', { email });
+    await settle();
+    const link = confirmLink(sent[sent.length - 1]);
+    const u = new URL(link);
+    sent.length = 0;
+    await realFetch(base + '/newsletter/confirm', { method: 'POST', headers: form, body: new URLSearchParams({ e: u.searchParams.get('e')!, t: u.searchParams.get('t')! }) });
+    await settle();
+  };
+  await signup('unsub@example.com');
   const m = sent[0].body;
+  assert.match(m.subject, /welcome/i);
   assert.equal(m.headers['List-Unsubscribe-Post'], 'List-Unsubscribe=One-Click');
   const url = new URL(m.headers['List-Unsubscribe'].slice(1, -1));
   assert.ok(m.html.includes('Unsubscribe') && m.text.includes(url.pathname));
@@ -96,11 +146,10 @@ test('welcome email carries a working signed unsubscribe link and one-click head
   assert.equal(done.status, 200);
   assert.match(await done.text(), /unsubscribed/i);
 
-  // re-subscribing afterwards sends a fresh welcome
+  // re-subscribing afterwards works again (a fresh confirmation, then a fresh welcome)
   sent.length = 0;
-  await post('/api/newsletter', { email: 'unsub@example.com' });
-  await settle();
-  assert.equal(sent.length, 1);
+  await signup('unsub@example.com');
+  assert.match(sent[0].body.subject, /welcome/i);
 });
 
 test('emails use the Malaysian venue and the luxury layout; guest text stays escaped', async () => {
