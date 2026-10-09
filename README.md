@@ -73,3 +73,15 @@ Set `STAFF_PASSWORD` (12+ characters) in the environment to switch it on. Withou
 - **Motifs** (`src/components/motifs.tsx`): original SVGs, not borrowed artwork: lotus (padma) mandala, jali lattice, paisley, a torana-style border band, a kolam-style divider, and about 30 line-drawn spice icons. All are decorative, take colour from `currentColor`, and add no network requests.
 - **Traditions section** (`src/sections/Traditions.tsx`): *Atithi devo bhava*, the six tastes (shad rasa), an interactive masala dabba (seven spices) and six cooking disciplines (tadka, dum, tandoor, sil-batta, bhuna, ghee). Content lives in `src/shared/siteContent.ts`.
 - **Menu book** (`src/components/MenuBook.tsx`): the eleven courses as a 3D page-turning book (two pages on wide screens, one on phones). Arrow keys, buttons, course chips and swipe all turn pages; reduced-motion users get the pages without the turn; a "Read as a list" toggle gives the plain version. Dishes, spices and tastes are a draft that needs chef sign-off, and the Devanagari should be read once by a native speaker before launch.
+
+## Concierge abuse and cost controls
+
+Every chat request passes these layers in order (tunable in `.env.example`):
+
+1. **Origin check:** a browser request from another website is refused with 403.
+2. **Temporary block:** an address that makes repeated prompt-injection attempts is blocked for an hour, and is turned away before it can spend any shared budget.
+3. **Rate limits:** 12 chats a minute and 120 an hour per address, and a site-wide hourly ceiling.
+4. **Per-address daily cap, repeat-message guard and in-flight ceiling:** 80 chats a day per address, 4 identical messages per 10 minutes, and at most 25 chats at once (extras get a 503 with `Retry-After`, never a queue).
+5. **Hard daily provider cap:** `AI_CALLS_PER_DAY` limits real DeepSeek requests (one chat can use several). When it runs out the chat falls back to the booking form instead of running up a bill.
+
+IPv6 clients are counted per /64 so rotating addresses within a prefix does not help. Input is also bounded: 12 turns, 1,000 characters per message, 600 output tokens, a 20 s provider timeout, and a circuit breaker when the provider is failing. Booking and waitlist actions have their own per-address and site-wide limits.

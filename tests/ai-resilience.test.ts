@@ -23,7 +23,8 @@ globalThis.fetch = (async (url: any, init: any) => {
   return realFetch(url, init);
 }) as typeof fetch;
 
-const chat = (content = 'hi') => realFetch(base + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: [{ role: 'user', content }] }) });
+let n = 0; // distinct text each call, so the repeated-message guard is not what these tests exercise
+const chat = (content = `hi ${++n}`) => realFetch(base + '/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ messages: [{ role: 'user', content }] }) });
 
 test('when DeepSeek is down the API degrades gracefully, then stops calling it (circuit breaker)', async () => {
   for (let i = 0; i < 5; i++) {

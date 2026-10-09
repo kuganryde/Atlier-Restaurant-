@@ -5,6 +5,7 @@ import * as store from '../store.ts';
 import { alternatives, createReservation } from '../bookingService.ts';
 import { joinWaitlist } from '../bookingActions.ts';
 import { WindowCounter, cfgInt } from '../limits.ts';
+import { recordStrike } from './abuse.ts';
 import { complete, AiUnavailable, type Msg, type ToolCall, type ToolDef } from './deepseek.ts';
 import { asksForConfirmation, claimsBooked, cleanOutput, cleanText, isAffirmative, markUsed, signPending, verifyPending, looksLikeInjection } from './guardrails.ts';
 
@@ -260,6 +261,7 @@ export async function runAgent(turns: ChatTurn[], pendingIn: string | null, ip: 
   const lastUser = turns.filter((t) => t.role === 'user').at(-1)?.content ?? '';
 
   if (looksLikeInjection(lastUser)) {
+    recordStrike(ip);
     return { text: 'I can only help with Atelier Ochre: the menu, the experience and booking a table. How can I help with that?', pending: pendingIn };
   }
 
