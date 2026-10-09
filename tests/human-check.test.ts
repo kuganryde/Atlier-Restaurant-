@@ -123,6 +123,7 @@ test('the production CSP allows Cloudflare Turnstile and nothing else new', asyn
     const csp = r.headers.get('content-security-policy')!;
     assert.match(csp, /script-src 'self' https:\/\/challenges\.cloudflare\.com;/);
     assert.match(csp, /frame-src https:\/\/challenges\.cloudflare\.com;/);
+    assert.match(csp, /connect-src 'self' https:\/\/challenges\.cloudflare\.com;/);
     assert.ok(!/script-src[^;]*unsafe-inline/.test(csp), 'still no inline scripts');
   } finally {
     prod.close();
