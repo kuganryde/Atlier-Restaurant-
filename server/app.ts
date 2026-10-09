@@ -16,6 +16,7 @@ import { registerLegal } from './legal.ts';
 import { AiUnavailable, runAgent, type ChatTurn } from './agent/agent.ts';
 import { aiEnabled } from './agent/deepseek.ts';
 import { cleanText } from './agent/guardrails.ts';
+import { chatAdmit, chatPrecheck } from './agent/abuse.ts';
 import { globalLimit, loadShed, rateLimit, cfgInt } from './limits.ts';
 import { inquiryMail, newsletterMail, reservationMails, send } from './mail.ts';
 import { confirmPage, donePage, invalidPage, unsubscribeUrl, verifyToken } from './unsubscribe.ts';
@@ -78,8 +79,12 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
     rateLimit([8, 60_000], [30, 3_600_000]),
   ];
   const chatLimits: RequestHandler[] = [
+    // Wrong origin or a blocked address is turned away before it can spend any shared budget.
+    chatPrecheck,
     globalLimit(cfgInt('AI_CHATS_PER_HOUR', 3000), 3_600_000, 'The concierge is very busy right now. Please use the booking form or try again shortly.'),
     rateLimit([12, 60_000], [120, 3_600_000]),
+    // Per-address daily cap, repeated-message flood guard and the in-flight ceiling.
+    chatAdmit,
   ];
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));

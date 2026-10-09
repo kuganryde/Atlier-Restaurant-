@@ -9,6 +9,26 @@ const int = (name: string, fallback: number) => {
 };
 export const cfgInt = int;
 
+/**
+ * Rate-limit key for a client address. An IPv6 user typically controls a whole /64, so keying on the
+ * full address would let one machine rotate through billions of "different" clients.
+ */
+export function ipKey(ip: string): string {
+  const v6 = ip.replace(/^::ffff:/i, '');
+  if (!v6.includes(':')) return v6; // IPv4 (or IPv4-mapped)
+  const parts = v6.split(':');
+  const head = parts.slice(0, 4);
+  // Expand "::" only when it falls inside the first four groups.
+  if (v6.includes('::') && parts.indexOf('') < 4) {
+    const [a, b] = v6.split('::');
+    const left = a ? a.split(':') : [];
+    const right = b ? b.split(':') : [];
+    const all = [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right];
+    return all.slice(0, 4).map((x) => x.toLowerCase()).join(':') + '::/64';
+  }
+  return head.map((x) => x.toLowerCase()).join(':') + '::/64';
+}
+
 /** Sliding-window counter keyed by string. Memory is capped: oldest keys are evicted first. */
 export class WindowCounter {
   private hits = new Map<string, number[]>();
@@ -47,7 +67,7 @@ const tooMany = (res: Response, retryAfterSec: number, msg = 'Too many requests.
 export function rateLimit(...windows: [max: number, windowMs: number][]) {
   const counters = windows.map(([max, ms]) => new WindowCounter(max, ms));
   return (req: Request, res: Response, next: NextFunction) => {
-    const key = req.ip || 'unknown';
+    const key = ipKey(req.ip || 'unknown');
     // Check all windows before recording so a rejected request does not burn quota.
     for (const c of counters) {
       if (c.count(key) >= c.max) {

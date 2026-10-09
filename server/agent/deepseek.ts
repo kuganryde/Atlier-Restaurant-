@@ -1,4 +1,5 @@
 import { CircuitBreaker } from '../limits.ts';
+import { providerBudgetOk } from './abuse.ts';
 
 // DeepSeek speaks the OpenAI chat-completions dialect, so plain fetch is enough (no SDK to audit).
 // https://api-docs.deepseek.com/
@@ -28,6 +29,8 @@ export async function complete(messages: Msg[], tools: ToolDef[]): Promise<{ con
   if (!key) throw new AiUnavailable('no key');
   // Fail fast while the provider is struggling instead of stacking up slow requests.
   if (breaker.isOpen()) throw new AiUnavailable('circuit open');
+  // Hard daily ceiling on provider requests: the chat degrades to the booking form instead of running up a bill.
+  if (!providerBudgetOk()) throw new AiUnavailable('daily budget reached');
   const base = (process.env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com').replace(/\/$/, '');
   try {
     const res = await fetch(`${base}/chat/completions`, {
