@@ -8,6 +8,8 @@ import {
   validateReservation,
 } from '../src/shared/booking.ts';
 import * as store from './store.ts';
+import { VENUE } from '../src/shared/venue.ts';
+import { appUrl } from './env.ts';
 import { createReservation } from './bookingService.ts';
 import { joinWaitlist } from './bookingActions.ts';
 import { registerPages } from './pages.ts';
@@ -17,9 +19,10 @@ import { AiUnavailable, runAgent, type ChatTurn } from './agent/agent.ts';
 import { aiEnabled } from './agent/deepseek.ts';
 import { cleanText } from './agent/guardrails.ts';
 import { chatAdmit, chatPrecheck } from './agent/abuse.ts';
+import { issueChatPass, requireChatPass, requireHuman, turnstileSiteKey } from './humanCheck.ts';
 import { globalLimit, loadShed, rateLimit, cfgInt } from './limits.ts';
-import { inquiryMail, newsletterMail, reservationMails, send } from './mail.ts';
-import { confirmPage, donePage, invalidPage, unsubscribeUrl, verifyToken } from './unsubscribe.ts';
+import { inquiryMail, newsletterConfirmMail, newsletterMail, reservationMails, send } from './mail.ts';
+import { confirmPage, confirmSubscribePage, confirmSubscribeUrl, donePage, invalidConfirmPage, invalidPage, subscribedPage, unsubscribeUrl, verifyConfirmToken, verifyToken } from './unsubscribe.ts';
 
 function securityHeaders(isProd: boolean) {
   return (_req: Request, res: Response, next: NextFunction) => {
@@ -34,11 +37,12 @@ function securityHeaders(isProd: boolean) {
         'Content-Security-Policy',
         [
           "default-src 'self'",
-          "script-src 'self'",
+          "script-src 'self' https://challenges.cloudflare.com",
           "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
           "font-src 'self' https://fonts.gstatic.com",
           "img-src 'self' data:",
           "connect-src 'self'",
+          'frame-src https://challenges.cloudflare.com',
           "frame-ancestors 'none'",
           "base-uri 'self'",
           "form-action 'self'",
@@ -63,7 +67,9 @@ function sanitiseTurns(raw: unknown): ChatTurn[] | null {
 export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', 1);
+  // Hops between the internet and this app: 1 on Render alone, 2 once Cloudflare proxies in front of Render.
+  // Wrong values break every per-address limit (all visitors would share one address).
+  app.set('trust proxy', cfgInt('TRUST_PROXY_HOPS', 1));
   // Shed load first: past this many in-flight requests we answer 503 immediately instead of queueing.
   app.use(loadShed(cfgInt('MAX_IN_FLIGHT', 400)));
   app.use(securityHeaders(isProd));
@@ -77,10 +83,14 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
     // One shared budget for the whole site protects the email provider and disk during a stampede.
     globalLimit(cfgInt('BOOKINGS_PER_MIN', 600), 60_000, 'Reservations are very busy right now. Please try again in a minute.'),
     rateLimit([8, 60_000], [30, 3_600_000]),
+    // Last, so floods are cut off by the limits before we spend a call on Cloudflare.
+    requireHuman,
   ];
   const chatLimits: RequestHandler[] = [
     // Wrong origin or a blocked address is turned away before it can spend any shared budget.
     chatPrecheck,
+    // Not verified as human yet: 401 (cheap) before any rate-limit or AI budget is touched.
+    requireChatPass,
     globalLimit(cfgInt('AI_CHATS_PER_HOUR', 3000), 3_600_000, 'The concierge is very busy right now. Please use the booking form or try again shortly.'),
     rateLimit([12, 60_000], [120, 3_600_000]),
     // Per-address daily cap, repeated-message flood guard and the in-flight ceiling.
@@ -88,6 +98,19 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
   ];
 
   app.get('/api/health', (_req, res) => res.json({ ok: true }));
+
+  // RFC 9116: where security researchers should report a problem. Served by the app (static serving skips dot-folders).
+  app.get('/.well-known/security.txt', (_req, res) => {
+    const contact = process.env.SECURITY_CONTACT || process.env.MAIL_TO_RESERVATIONS || VENUE.email;
+    const expires = new Date(Date.now() + 365 * 24 * 3600_000).toISOString();
+    res.type('text/plain; charset=utf-8').send(`Contact: ${contact.includes(':') ? contact : `mailto:${contact}`}\nExpires: ${expires}\nPreferred-Languages: en\nCanonical: ${appUrl()}/.well-known/security.txt\n`);
+  });
+
+  // Public client settings (read at runtime, so keys can change without a rebuild).
+  app.get('/api/config', (_req, res) => res.json({ turnstileSiteKey: turnstileSiteKey() }));
+
+  // One human check opens the chat for a while, so the conversation is not interrupted on every message.
+  app.post('/api/chat/pass', rateLimit([6, 60_000], [30, 3_600_000]), requireHuman, (req, res) => res.json(issueChatPass(req.ip || '')));
 
   // Seats left per seating for a date.
   app.get('/api/availability', rateLimit([60, 60_000]), (req, res) => {
@@ -123,18 +146,40 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
   registerStaff(app);
   registerLegal(app, rateLimit([60, 60_000]));
 
-  app.post('/api/newsletter', rateLimit([6, 60_000], [20, 3_600_000]), async (req, res) => {
+  app.post('/api/newsletter', rateLimit([6, 60_000], [20, 3_600_000]), requireHuman, async (req, res) => {
     if (req.body && typeof req.body.website === 'string' && req.body.website.trim()) return res.status(201).json({ ok: true });
     const email = validateEmail(req.body?.email);
     if (!email) return res.status(422).json({ error: 'Enter a valid email address.' });
     try {
-      const { created } = await store.subscribe(email);
-      if (created) void send(newsletterMail(email, unsubscribeUrl(email))); // only first signup, so the form can't be used to spam an address
+      // Double opt-in: nothing is subscribed until the owner of the address clicks the emailed link.
+      const { send: needed } = await store.requestSubscribe(email);
+      if (needed) void send(newsletterConfirmMail(email, confirmSubscribeUrl(email)));
       // Same response whether new or existing: avoids leaking who is subscribed.
       res.status(201).json({ ok: true });
     } catch (err) {
       console.error('newsletter failed', err);
       res.status(500).json({ error: 'Could not subscribe right now. Please try again later.' });
+    }
+  });
+
+  // Confirm a subscription: GET only shows a button (mail scanners prefetch links), POST subscribes.
+  app.get('/newsletter/confirm', rateLimit([30, 60_000]), (req, res) => {
+    const e = String(req.query.e ?? '').toLowerCase();
+    const t = String(req.query.t ?? '');
+    const ok = verifyConfirmToken(e, t);
+    res.type('html').status(ok ? 200 : 400).send(ok ? confirmSubscribePage(e, t) : invalidConfirmPage());
+  });
+  app.post('/newsletter/confirm', rateLimit([30, 60_000]), async (req, res) => {
+    const e = String(req.body?.e ?? '').toLowerCase();
+    const t = String(req.body?.t ?? '');
+    if (!verifyConfirmToken(e, t)) return res.type('html').status(400).send(invalidConfirmPage());
+    try {
+      const { created } = await store.subscribe(e);
+      if (created) void send(newsletterMail(e, unsubscribeUrl(e))); // welcome only on the first confirmation
+      res.type('html').send(subscribedPage());
+    } catch (err) {
+      console.error('confirm failed', err);
+      res.status(500).type('html').send(invalidConfirmPage());
     }
   });
 
@@ -157,7 +202,7 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
     }
   });
 
-  app.post('/api/inquiries', rateLimit([4, 60_000], [20, 3_600_000]), async (req, res) => {
+  app.post('/api/inquiries', rateLimit([4, 60_000], [20, 3_600_000]), requireHuman, async (req, res) => {
     if (req.body && typeof req.body.website === 'string' && req.body.website.trim()) return res.status(201).json({ ok: true });
     const name = String(req.body?.name ?? '').trim().slice(0, 80);
     const email = validateEmail(req.body?.email);

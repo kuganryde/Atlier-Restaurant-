@@ -210,6 +210,26 @@ export function reservationMails(r: ReservationRecord): Mail[] {
   return [guest, team];
 }
 
+/** Double opt-in: sent when someone asks to subscribe. Nothing is subscribed until they click through. */
+export function newsletterConfirmMail(email: string, confirmUrl: string): Mail {
+  return {
+    to: email,
+    replyTo: cfg().team,
+    subject: 'Please confirm your subscription to the Cellar list',
+    text: `Someone asked to add this address to the Atelier Ochre Cellar list.\n\nTo confirm, open: ${confirmUrl}\n\nIf this was not you, ignore this email and nothing will happen.`,
+    html: layout({
+      title: 'Confirm your subscription',
+      preheader: 'One tap to confirm your place on the Cellar list.',
+      eyebrow: 'The Cellar List',
+      heading: 'Confirm your subscription',
+      body:
+        p('Someone asked to add this address to the Atelier Ochre Cellar list: cellar allocations, rare pours and the seasonal menu as it changes.') +
+        p('If that was you, confirm below. If not, ignore this email and nothing will happen.') +
+        button(confirmUrl, 'Confirm subscription'),
+    }),
+  };
+}
+
 export function newsletterMail(email: string, unsubscribeUrl: string): Mail {
   return {
     to: email,

@@ -3,6 +3,7 @@ import { ChevronDown, CheckCircle2 } from 'lucide-react';
 import { Embers } from '../components/Embers.tsx';
 import { Dialog, Field, fieldCls } from '../components/Dialog.tsx';
 import { api, ApiError } from '../lib/api.ts';
+import { humanToken } from '../lib/turnstile.ts';
 import {
   EXPERIENCES,
   PARTY_SIZES,
@@ -113,11 +114,12 @@ function ReservationDialog({ open, onClose, date, party, experience }: { open: b
     const f = new FormData(e.currentTarget);
     setStatus('sending'); setErrors({}); setFormError('');
     try {
+      const turnstileToken = await humanToken();
       if (soldOut) {
         const w = await api.post<{ id: string; position: number }>('/api/waitlist', {
           date, seating: anySeating ? 'any' : seating, party, experience,
           name: f.get('name'), email: f.get('email'), phone: f.get('phone'), notes: f.get('notes'),
-          consent: f.get('consent') === 'on', website: f.get('website'),
+          consent: f.get('consent') === 'on', website: f.get('website'), turnstileToken,
         });
         setRef(w.id); setWaitPos(w.position); setStatus('done');
         return;
@@ -125,12 +127,12 @@ function ReservationDialog({ open, onClose, date, party, experience }: { open: b
       const res = await api.post<{ id: string }>('/api/reservations', {
         date, seating, party, experience,
         name: f.get('name'), email: f.get('email'), phone: f.get('phone'), notes: f.get('notes'),
-        consent: f.get('consent') === 'on', website: f.get('website'),
+        consent: f.get('consent') === 'on', website: f.get('website'), turnstileToken,
       });
       setRef(res.id); setStatus('done');
     } catch (err) {
       const ae = err as ApiError;
-      setErrors((ae.fields ?? {}) as FieldErrors);
+      setErrors(((ae as ApiError).fields ?? {}) as FieldErrors);
       setFormError(ae.message);
       setStatus('idle');
     }

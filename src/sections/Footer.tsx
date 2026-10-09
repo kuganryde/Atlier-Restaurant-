@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Dialog, Field, fieldCls } from '../components/Dialog.tsx';
 import { api, ApiError } from '../lib/api.ts';
+import { humanToken } from '../lib/turnstile.ts';
 import { VENUE, addressLine, phoneHref } from '../shared/venue.ts';
 
 const h3 = 'font-display text-[26px] font-normal leading-[1.1] text-ivory';
@@ -17,10 +18,11 @@ function InquiryDialog({ open, onClose }: { open: boolean; onClose: () => void }
     const f = new FormData(e.currentTarget);
     setState({ kind: 'sending', err: '' });
     try {
-      await api.post('/api/inquiries', { name: f.get('name'), email: f.get('email'), message: f.get('message'), website: f.get('website') });
+      const turnstileToken = await humanToken();
+      await api.post('/api/inquiries', { name: f.get('name'), email: f.get('email'), message: f.get('message'), website: f.get('website'), turnstileToken });
       setState({ kind: 'ok', err: '' });
     } catch (err) {
-      setState({ kind: 'idle', err: (err as ApiError).message });
+      setState({ kind: 'idle', err: (err as Error).message });
     }
   }
 

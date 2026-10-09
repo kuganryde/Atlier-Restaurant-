@@ -13,8 +13,19 @@ if (!secret) {
 }
 
 
-const sign = (email: string) =>
-  crypto.createHmac('sha256', secret!).update(`unsub:${email}`).digest('hex').slice(0, 32);
+const sign = (email: string, kind: 'unsub' | 'confirm' = 'unsub') =>
+  crypto.createHmac('sha256', secret!).update(`${kind}:${email}`).digest('hex').slice(0, 32);
+
+// Double opt-in: the link in the confirmation email proves the owner of the address asked to subscribe.
+export function confirmSubscribeUrl(email: string): string {
+  return `${appUrl()}/newsletter/confirm?e=${encodeURIComponent(email)}&t=${sign(email, 'confirm')}`;
+}
+export function verifyConfirmToken(email: unknown, token: unknown): email is string {
+  if (typeof email !== 'string' || typeof token !== 'string' || token.length !== 32) return false;
+  const a = Buffer.from(sign(email.toLowerCase(), 'confirm'));
+  const b = Buffer.from(token);
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
 
 export function unsubscribeUrl(email: string): string {
   return `${appUrl()}/unsubscribe?e=${encodeURIComponent(email)}&t=${sign(email)}`;
@@ -50,3 +61,16 @@ export const donePage = () =>
   page('You are unsubscribed', '<p style="font-family:Arial,sans-serif;color:#d8d1c5">We will not email you again. You can re-subscribe from the site at any time.</p>');
 export const invalidPage = () =>
   page('This link is not valid', '<p style="font-family:Arial,sans-serif;color:#d8d1c5">The unsubscribe link is incomplete or has expired. Email reservations@atelierochre.com and we will remove you.</p>');
+
+export function confirmSubscribePage(email: string, token: string): string {
+  return page(
+    'Confirm your subscription',
+    `<p style="font-family:Arial,sans-serif;color:#d8d1c5">Subscribe <strong>${esc(email)}</strong> to the Cellar list?</p>
+<form method="post" action="/newsletter/confirm"><input type="hidden" name="e" value="${esc(email)}"><input type="hidden" name="t" value="${esc(token)}">
+<button type="submit" style="min-height:48px;padding:0 32px;border:0;border-radius:999px;background:#e6d3b3;color:#1a1109;font-size:16px;cursor:pointer">Yes, subscribe me</button></form>`,
+  );
+}
+export const subscribedPage = () =>
+  page('You are subscribed', '<p style="font-family:Arial,sans-serif;color:#d8d1c5">Welcome to the Cellar list. A welcome note is on its way, and every email has a one-click unsubscribe.</p>');
+export const invalidConfirmPage = () =>
+  page('This link is not valid', '<p style="font-family:Arial,sans-serif;color:#d8d1c5">The confirmation link is incomplete or has expired. Please subscribe again from the site.</p>');

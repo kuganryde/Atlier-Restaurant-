@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { api, ApiError } from '../lib/api.ts';
+import { humanToken } from '../lib/turnstile.ts';
 
 type State = { kind: 'idle' | 'sending' | 'ok' | 'err'; msg: string };
 
@@ -13,11 +14,12 @@ export function Newsletter() {
     const f = new FormData(form);
     setState({ kind: 'sending', msg: '' });
     try {
-      await api.post('/api/newsletter', { email: f.get('email'), website: f.get('website') });
+      const turnstileToken = await humanToken();
+      await api.post('/api/newsletter', { email: f.get('email'), website: f.get('website'), turnstileToken });
       form.reset();
-      setState({ kind: 'ok', msg: 'Thank you. A welcome note is on its way to your inbox.' });
+      setState({ kind: 'ok', msg: 'Almost done. Please open the email we just sent and confirm your subscription.' });
     } catch (err) {
-      setState({ kind: 'err', msg: (err as ApiError).message });
+      setState({ kind: 'err', msg: (err as Error).message });
     }
   }
 

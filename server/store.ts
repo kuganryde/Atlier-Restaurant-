@@ -457,30 +457,60 @@ export function sweepWaitlist(now = Date.now()): Promise<{ expired: WaitlistEntr
   });
 }
 
-// The newsletter file is an event log: `{email, createdAt}` subscribes,
-// `{email, unsubscribedAt}` unsubscribes. The latest event per address wins,
-// so history is kept and someone can re-subscribe later.
-type NewsEvent = { email: string; createdAt?: string; unsubscribedAt?: string };
-
-function isSubscribed(email: string): boolean {
-  let active = false;
-  for (const e of readLines<NewsEvent>(NEWS_FILE)) if (e.email === email) active = !e.unsubscribedAt;
-  return active;
+// The newsletter file is an event log, replayed into memory at startup:
+//   {email, requestedAt}     a sign-up asked for, waiting for the guest to confirm by email (double opt-in)
+//   {email, createdAt}       subscribed (confirmed). Older single-opt-in rows are treated the same way
+//   {email, unsubscribedAt}  unsubscribed
+// The latest event per address wins, so history is kept and someone can re-subscribe later.
+type NewsEvent = { email: string; requestedAt?: string; createdAt?: string; unsubscribedAt?: string };
+const news = new Map<string, { active: boolean; requestedAt?: string }>();
+function applyNews(e: NewsEvent) {
+  const cur = news.get(e.email) ?? { active: false };
+  if (e.requestedAt) cur.requestedAt = e.requestedAt;
+  if (e.createdAt) { cur.active = true; delete cur.requestedAt; }
+  if (e.unsubscribedAt) { cur.active = false; delete cur.requestedAt; }
+  news.set(e.email, cur);
 }
+for (const e of readLines<NewsEvent>(NEWS_FILE)) applyNews(e);
+const isSubscribed = (email: string) => news.get(email)?.active === true;
 
-export function subscribe(email: string): Promise<{ created: boolean }> {
+const RESEND_CONFIRM_MS = 24 * 3600_000;
+
+/**
+ * A visitor asked to subscribe. Nothing is subscribed yet: they must confirm from the email we send,
+ * so typing someone else's address cannot sign them up. `send` tells the caller whether to email;
+ * a pending request is not re-sent within 24 hours, so the form cannot be used to pester one address.
+ */
+export function requestSubscribe(email: string, now = Date.now()): Promise<{ send: boolean }> {
   return serial(() => {
-    if (isSubscribed(email)) return { created: false };
-    append(NEWS_FILE, { email, createdAt: new Date().toISOString() });
-    return { created: true };
+    const cur = news.get(email);
+    if (cur?.active) return { send: false };
+    if (cur?.requestedAt && now - Date.parse(cur.requestedAt) < RESEND_CONFIRM_MS) return { send: false };
+    const ev: NewsEvent = { email, requestedAt: new Date(now).toISOString() };
+    append(NEWS_FILE, ev);
+    applyNews(ev);
+    return { send: true };
   });
 }
 
+/** The guest confirmed from the emailed link. Idempotent: `created` is true only the first time. */
+export function subscribe(email: string): Promise<{ created: boolean }> {
+  return serial(() => {
+    if (isSubscribed(email)) return { created: false };
+    const ev: NewsEvent = { email, createdAt: new Date().toISOString() };
+    append(NEWS_FILE, ev);
+    applyNews(ev);
+    return { created: true };
+  });
+}
 export function unsubscribe(email: string): Promise<{ removed: boolean }> {
   return serial(() => {
-    if (!isSubscribed(email)) return { removed: false };
-    append(NEWS_FILE, { email, unsubscribedAt: new Date().toISOString() });
-    return { removed: true };
+    if (!isSubscribed(email) && !news.get(email)?.requestedAt) return { removed: false };
+    const was = isSubscribed(email);
+    const ev: NewsEvent = { email, unsubscribedAt: new Date().toISOString() };
+    append(NEWS_FILE, ev);
+    applyNews(ev);
+    return { removed: was };
   });
 }
 
