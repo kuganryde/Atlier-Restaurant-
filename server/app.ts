@@ -16,6 +16,7 @@ import { joinWaitlist } from './bookingActions.ts';
 import { registerPages } from './pages.ts';
 import { registerStaff } from './staff.ts';
 import { registerLegal } from './legal.ts';
+import { registerAgentApi } from './agentApi.ts';
 import { AiUnavailable, runAgent, type ChatTurn } from './agent/agent.ts';
 import { aiEnabled } from './agent/deepseek.ts';
 import { cleanText } from './agent/guardrails.ts';
@@ -146,6 +147,8 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
   registerPages(app, rateLimit([40, 60_000]));
   // Staff dashboard: password-gated, disabled entirely unless STAFF_PASSWORD is set.
   registerStaff(app);
+  // The API n8n uses. Disabled (404) unless AGENT_API_TOKEN is set.
+  registerAgentApi(app);
   registerLegal(app, rateLimit([60, 60_000]));
 
   app.post('/api/newsletter', rateLimit([6, 60_000], [20, 3_600_000]), requireHuman, async (req, res) => {

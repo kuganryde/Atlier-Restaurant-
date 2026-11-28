@@ -291,6 +291,13 @@ export const waitlistOn = (date: string): WaitlistEntry[] =>
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     .map((e) => ({ ...e }));
 
+/** Every booking (any status) with a service date in [from, to], oldest first. For reports and agents. */
+export const reservationsBetween = (from: string, to: string): ReservationRecord[] =>
+  [...byId.values()].filter((r) => r.date >= from && r.date <= to).sort((a, b) => a.date.localeCompare(b.date) || a.seating.localeCompare(b.seating)).map(copy);
+export const waitlistBetween = (from: string, to: string): WaitlistEntry[] =>
+  [...wl.values()].filter((e) => e.date >= from && e.date <= to).map((e) => ({ ...e }));
+export const allReservations = (): ReservationRecord[] => [...byId.values()].map(copy);
+
 export function setAttendance(id: string, state: 'arrived' | 'noshow' | null): Promise<{ ok: boolean }> {
   return serial(() => {
     const r = byId.get(id);

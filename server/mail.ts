@@ -317,6 +317,61 @@ export function staffNote(subject: string, lines: string[], key: string): Mail {
   return { to: teamTo(), idempotencyKey: key, subject, text: lines.join('\n'), html: layout({ title: subject, preheader: lines[0] ?? subject, eyebrow: 'Staff note', heading: subject, body: lines.map((l) => p(esc(l))).join('') }) };
 }
 
+/** An agent's report to the team. The text is escaped: an agent can never inject markup into our emails. */
+export function staffReportMail(subject: string, text: string, key?: string): Mail {
+  const paras = text.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
+  return {
+    to: teamTo(),
+    idempotencyKey: key,
+    subject,
+    text,
+    html: layout({
+      title: subject,
+      preheader: (paras[0] ?? subject).slice(0, 120),
+      eyebrow: 'Staff report',
+      heading: subject,
+      body: paras.map((b) => p(esc(b).replace(/\n/g, '<br>'))).join('') + button(`${appUrl()}/staff`, 'Open the dashboard'),
+    }),
+  };
+}
+
+/** After a guest has dined (marked arrived by staff). Sent once; the review link is optional. */
+export function thankYouMail(r: ReservationRecord, reviewUrl?: string): Mail {
+  return simple({
+    to: r.email,
+    key: `thanks-${r.id}`,
+    subject: 'Thank you for dining with us',
+    eyebrow: 'With thanks',
+    heading: 'It was a pleasure',
+    preheader: 'Thank you for joining us at the hearth.',
+    lines: [
+      `Dear ${firstName(r.name)},`,
+      'Thank you for joining us at the hearth. We hope the evening was everything you wanted from it, and we would be glad to host you again.',
+      ...(reviewUrl ? ['If you enjoyed it, a few words from you help other guests find us.'] : []),
+    ],
+    cta: reviewUrl ? [reviewUrl, 'Share your experience'] : [`${appUrl()}/#reserve`, 'Book another evening'],
+  });
+}
+
+/** A reply drafted by the enquiries agent, sent only after a person approves it in the dashboard. */
+export function inquiryReplyMail(i: { name: string; email: string }, subject: string, body: string, key: string): Mail {
+  const paras = body.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
+  return {
+    to: i.email,
+    replyTo: teamTo(),
+    idempotencyKey: key,
+    subject,
+    text: body,
+    html: layout({
+      title: subject,
+      preheader: (paras[0] ?? subject).slice(0, 120),
+      eyebrow: 'Atelier Ochre',
+      heading: subject,
+      body: paras.map((b) => p(esc(b).replace(/\n/g, '<br>'))).join(''),
+    }),
+  };
+}
+
 export function cancelledMails(r: ReservationRecord, by: 'guest' | 'system' | 'staff'): Mail[] {
   const why = by === 'system' ? 'It was released because it was not reconfirmed in time.' : 'Your cancellation is confirmed.';
   return [
