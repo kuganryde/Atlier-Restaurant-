@@ -1,5 +1,5 @@
 import { VENUE, addressLine } from '../src/shared/venue.ts';
-import { appUrl } from './env.ts';
+import { siteUrl } from './env.ts';
 
 // Table-based, inline-styled HTML: the only layout that survives Outlook, Gmail and Apple Mail.
 // Palette and type follow the website: ink background, ochre accent, Newsreader serif (Georgia fallback).
@@ -58,7 +58,7 @@ export interface Layout {
 }
 
 export function layout(o: Layout): string {
-  const base = appUrl();
+  const base = siteUrl();
   const phone = VENUE.phone ? `<br>${esc(VENUE.phone)}` : '';
   return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">

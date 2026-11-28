@@ -5,7 +5,7 @@ import * as store from './store.ts';
 import { alternatives } from './bookingService.ts';
 import { acceptOffer, canChange, cancelBooking, changeBooking, declineOffer, reconfirmBooking } from './bookingActions.ts';
 import { esc } from './emailTemplate.ts';
-import { appUrl } from './env.ts';
+import { siteUrl } from './env.ts';
 import { manageUrl, offerUrl, verifyLink } from './links.ts';
 import { reservationIcs } from './ics.ts';
 
@@ -23,7 +23,7 @@ button{min-height:48px;padding:0 30px;border:0;border-radius:999px;background:li
 button.ghost{background:transparent;border:1px solid #6b5638;color:#e3c9a0}button.danger{background:transparent;border:1px solid #8a4a3a;color:#f0a58a}
 a{color:#e3c9a0}.note{color:#a39b8e;font-size:13px}.ok{color:#e3c9a0}details{margin-top:8px}summary{cursor:pointer;color:#f0a58a}`;
 
-const shell = (title: string, body: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${esc(title)} · ${esc(VENUE.name)}</title><style>${css}</style></head><body><main><div class="brand">Atelier <b>Ochre</b></div><h1>${esc(title)}</h1>${body}<p class="note"><a href="${esc(appUrl())}/">Back to the website</a></p></main></body></html>`;
+const shell = (title: string, body: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${esc(title)} · ${esc(VENUE.name)}</title><style>${css}</style></head><body><main><div class="brand">Atelier <b>Ochre</b></div><h1>${esc(title)}</h1>${body}<p class="note"><a href="${esc(siteUrl())}/">Back to the website</a></p></main></body></html>`;
 
 const send = (res: Response, status: number, title: string, body: string) => res.status(status).type('html').send(shell(title, body));
 const invalid = (res: Response) => send(res, 400, 'This link is not valid', `<p>The link is incomplete or has expired. Please email <a href="mailto:${esc(VENUE.email)}">${esc(VENUE.email)}</a> and we will help.</p>`);
@@ -50,7 +50,7 @@ ${SEATINGS.map((s) => `<label class="r"><input type="radio" name="seating" value
 
 function managePage(res: Response, r: ReservationRecord, t: string, notice = '') {
   const note = notice ? `<p class="ok">${esc(notice)}</p>` : '';
-  if (r.status === 'cancelled') return send(res, 200, 'Reservation cancelled', `${note}${rows(detail(r))}<p>This reservation has been cancelled. We would be glad to host you another evening.</p><p><a href="${esc(appUrl())}/#reserve">Book another evening</a></p>`);
+  if (r.status === 'cancelled') return send(res, 200, 'Reservation cancelled', `${note}${rows(detail(r))}<p>This reservation has been cancelled. We would be glad to host you another evening.</p><p><a href="${esc(siteUrl())}/#reserve">Book another evening</a></p>`);
   if (!canChange(r)) return send(res, 200, 'Your reservation', `${note}${rows(detail(r))}<p>Service for this seating has begun, so it can no longer be changed online. Please call or email us.</p>`);
   const confirm = r.reconfirmedAt
     ? `<p class="ok">Thank you, you are reconfirmed.</p>`
@@ -135,7 +135,7 @@ export function registerPages(app: Express, limit: RequestHandler) {
     if (!x) return;
     const { e } = x;
     if (e.status === 'accepted') return send(res, 200, 'Seat confirmed', `<p class="ok">You have already claimed this seat. Thank you.</p>${e.reservationId ? `<p><a href="${esc(manageUrl(e.reservationId))}">Manage your reservation</a></p>` : ''}`);
-    if (!live(e)) return send(res, 200, 'This offer has ended', `<p>The hold on these seats has ended and they were offered to the next guest. You are welcome to choose another evening.</p><p><a href="${esc(appUrl())}/#reserve">Book another evening</a></p>`);
+    if (!live(e)) return send(res, 200, 'This offer has ended', `<p>The hold on these seats has ended and they were offered to the next guest. You are welcome to choose another evening.</p><p><a href="${esc(siteUrl())}/#reserve">Book another evening</a></p>`);
     const until = new Intl.DateTimeFormat('en-GB', { timeZone: VENUE.timeZone, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(e.offerExpiresAt!));
     send(res, 200, 'Your table is ready to claim', `${rows([['Evening', `${formatDate(e.date)} at ${e.offerSeating} ${VENUE.timeZoneLabel}`], ['Guests', partyText(e.party)], ['Held until', `${until} ${VENUE.timeZoneLabel}`]])}
 <form method="post" action="/waitlist/accept">${hidden(e.id, x.t)}<button type="submit">Claim these seats</button></form>

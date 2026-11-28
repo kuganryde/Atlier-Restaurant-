@@ -15,7 +15,7 @@ npm run build && npm start   # production server (serves dist/ + API, strict CSP
 - `POST /api/reservations` validates, checks capacity atomically and stores the booking; returns a reference (`AO-XXXXXXXX`).
 - `POST /api/newsletter`, `POST /api/inquiries` (private dining), `POST /api/chat` (DeepSeek concierge; needs `DEEPSEEK_API_KEY`, otherwise reports offline and the booking form keeps working).
 - Data is stored as JSONL in `DATA_DIR` (default `./data`, git-ignored). Single instance only; swap `server/store.ts` for a database to scale out.
-- **Persistence on Render:** the container filesystem is wiped on every deploy and restart, so production needs a persistent disk. Render > service > Settings: set the instance type to a paid plan, add a Disk (mount path `/var/data`), then set the environment variable `DATA_DIR=/var/data` and redeploy. Set `DATA_DIR` only after the disk exists. A disk-backed service runs a single instance and deploys with a short restart.
+- **Persistence on Render (only if you host the API there instead of a VPS):** the container filesystem is wiped on every deploy and restart, so production needs a persistent disk. Render > service > Settings: set the instance type to a paid plan, add a Disk (mount path `/var/data`), then set the environment variable `DATA_DIR=/var/data` and redeploy. Set `DATA_DIR` only after the disk exists. A disk-backed service runs a single instance and deploys with a short restart.
 - Validation rules live in `src/shared/booking.ts` and are shared by browser and server.
 
 ## Before launch
@@ -109,4 +109,5 @@ The website runs the restaurant's core on its own: booking with seat protection,
 - **Cost control.** Deterministic agents cost nothing. AI agents make one small call per task, are skipped when there is nothing to say, and each has a monthly cap. The concierge's token usage is costed per chat and shown in the dashboard.
 - **Events** to n8n are signed (HMAC-SHA256), retried, bounded, never block a booking, and carry ids only, no guest details.
 - **Backups and restore:** n8n pulls a full data export every night; `npx tsx scripts/restore.ts <file> --data-dir <dir>` rebuilds a data folder (refusing to overwrite live data unless `--force`).
-- **Setup guide:** [`ops/n8n/README.md`](ops/n8n/README.md) (Docker stack with HTTPS, runbook, security notes, troubleshooting). The workflows were run end to end against a real n8n and the real app while building this; `tests/n8n-kit.test.ts` keeps them honest (including running the shipped signature check against events signed by the app).
+- **Hosting:** the public website is static and runs on Vercel; the booking API, dashboard and n8n run together on a VPS (Docker, automatic HTTPS). `VITE_API_BASE` points the site at the API; `SITE_URL` tells the API which website may call it.
+- **Setup guide:** [`ops/n8n/README.md`](ops/n8n/README.md) (Docker stack with HTTPS, Vercel steps, runbook, security notes, troubleshooting). The workflows were run end to end against a real n8n and the real app while building this; `tests/n8n-kit.test.ts` keeps them honest (including running the shipped signature check against events signed by the app).

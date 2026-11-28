@@ -11,7 +11,7 @@ import * as store from './store.ts';
 import { VENUE } from '../src/shared/venue.ts';
 import { emit } from './events.ts';
 import { bookingLinks } from './bookingLinks.ts';
-import { appUrl } from './env.ts';
+import { allowedOrigins, appUrl } from './env.ts';
 import { createReservation } from './bookingService.ts';
 import { joinWaitlist } from './bookingActions.ts';
 import { registerPages } from './pages.ts';
@@ -81,6 +81,20 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
   app.use(express.urlencoded({ extended: false, limit: '8kb' }));
 
   // Every /api call: generous per-IP ceiling against floods; stricter route limits below.
+  // The website may be hosted elsewhere (Vercel) and call this API from the browser. Only the exact origins in
+  // SITE_URL / ALLOWED_ORIGINS are answered; no cookies are ever involved, so credentials stay off.
+  app.use('/api', (req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin && allowedOrigins().includes(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Chat-Pass');
+      res.setHeader('Access-Control-Max-Age', '600');
+    }
+    if (req.method === 'OPTIONS') return void res.status(204).end();
+    next();
+  });
   app.use('/api', rateLimit([240, 60_000]));
 
   const reservationLimits: RequestHandler[] = [

@@ -1,5 +1,6 @@
-# Atelier Ochre automation stack for a small VPS: n8n (the agents), Postgres (n8n's own data) and
-# Caddy (automatic HTTPS). Only Caddy is exposed to the internet (ports 80 and 443).
+# Atelier Ochre stack for a small VPS: the app (booking API, staff dashboard, guest pages), n8n (the agents),
+# Postgres (n8n's own data) and Caddy (automatic HTTPS). Only Caddy is exposed to the internet (ports 80 and 443).
+# The public website itself is hosted on Vercel and calls the app's API.
 # Runbook: ops/n8n/README.md
 name: ochre-automation
 
@@ -13,6 +14,7 @@ services:
       - "443:443/udp"
     environment:
       N8N_DOMAIN: ${N8N_DOMAIN:?set N8N_DOMAIN in .env}
+      API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in .env}
       ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
@@ -20,6 +22,37 @@ services:
       - caddy_config:/config
     depends_on:
       - n8n
+      - app
+
+  app:
+    # Built from this repository (the Dockerfile at the repo root). Rebuild after pulling: docker compose up -d --build app
+    build:
+      context: ../..
+    restart: unless-stopped
+    expose:
+      - "3000"
+    env_file:
+      - ./app.env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DATA_DIR: /app/data
+      TRUST_PROXY_HOPS: "1" # exactly one hop in front of the app: Caddy
+      APP_URL: https://${API_DOMAIN}
+      SITE_URL: ${SITE_URL:?set SITE_URL in .env}
+      # n8n and the app talk over the private Docker network, never over the internet.
+      N8N_WEBHOOK_URL: http://n8n:5678/webhook/${OCHRE_WEBHOOK_PATH:-ochre-events}
+      N8N_WEBHOOK_SECRET: ${OCHRE_WEBHOOK_SECRET:?set OCHRE_WEBHOOK_SECRET in .env}
+      AGENT_API_TOKEN: ${OCHRE_AGENT_TOKEN:?set OCHRE_AGENT_TOKEN in .env}
+      AGENT_EXPORT_TOKEN: ${OCHRE_EXPORT_TOKEN:?set OCHRE_EXPORT_TOKEN in .env}
+    volumes:
+      - app_data:/app/data # reservations, waitlist, newsletter, enquiries: the system of record
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
 
   n8n:
     # Pin N8N_VERSION in .env once you have a version you have tested (see README, "Updating").
@@ -56,7 +89,7 @@ services:
       # The workflows read their settings from the environment (no n8n credentials to wire up).
       # This lets expressions read env vars, and is acceptable because this n8n has one owner.
       N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
-      OCHRE_APP_URL: ${OCHRE_APP_URL:?set OCHRE_APP_URL in .env}
+      OCHRE_APP_URL: http://app:3000 # private network: the agent API is never reached over the internet
       OCHRE_AGENT_TOKEN: ${OCHRE_AGENT_TOKEN:?set OCHRE_AGENT_TOKEN in .env}
       OCHRE_EXPORT_TOKEN: ${OCHRE_EXPORT_TOKEN:?set OCHRE_EXPORT_TOKEN in .env}
       OCHRE_WEBHOOK_SECRET: ${OCHRE_WEBHOOK_SECRET:?set OCHRE_WEBHOOK_SECRET in .env}
@@ -91,6 +124,7 @@ services:
       retries: 10
 
 volumes:
+  app_data:
   n8n_data:
   postgres_data:
   caddy_data:

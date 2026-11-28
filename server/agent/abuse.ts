@@ -1,7 +1,7 @@
 import crypto from 'crypto';
 import type { NextFunction, Request, Response } from 'express';
 import { WindowCounter, cfgInt, ipKey } from '../limits.ts';
-import { appUrl } from '../env.ts';
+import { allowedOrigins, appUrl } from '../env.ts';
 
 // Abuse and cost controls for the AI concierge, layered on top of the per-IP and site-wide rate
 // limits in app.ts. Each layer answers a different attack:
@@ -35,6 +35,7 @@ function originAllowed(req: Request): boolean {
   const origin = req.headers.origin;
   if (!origin) return true; // non-browser clients: covered by the other layers
   try {
+    if (allowedOrigins().includes(origin)) return true;
     const host = new URL(origin).host;
     return host === req.get('host') || host === new URL(appUrl()).host || /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host);
   } catch {
