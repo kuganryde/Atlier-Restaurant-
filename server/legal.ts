@@ -49,8 +49,7 @@ const privacy = () => `
 <h2>Who else handles your data</h2>
 <ul><li><strong>Resend</strong>: sends our emails (confirmations, reminders, newsletter).</li>
 <li><strong>Render</strong>: hosts the website and stores reservation records on our server.</li>
-<li><strong>DeepSeek</strong>: processes concierge chat messages, as above.</li>
-<li><strong>Google Fonts</strong>: the site loads typefaces from Google, so your browser contacts Google when a page loads.</li></ul>
+<li><strong>DeepSeek</strong>: processes concierge chat messages, as above.</li></ul>
 <p>These providers act on our instructions and may process data outside Malaysia. We do not sell your personal data.</p>
 
 <h2>Cookies and tracking</h2>
