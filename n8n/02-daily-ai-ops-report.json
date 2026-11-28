@@ -1,0 +1,176 @@
+{
+  "name": "Atelier Ochre \u2014 02 Daily AI Ops & Kitchen Brief",
+  "nodes": [
+    {
+      "id": "sched-daily",
+      "name": "Daily 09:30 MYT Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 1 * * 0,3,4,5,6"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "http-brief",
+      "name": "Run Kitchen & Ops AI Agent",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        220
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://172.17.0.1:3020/api/internal/brief/generate",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Agent-Secret",
+              "value": "={{ $env.ATELIER_AGENT_SECRET }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "{}"
+      }
+    },
+    {
+      "id": "http-report",
+      "name": "Fetch 30-Day Analytics Report",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        500,
+        400
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://172.17.0.1:3020/api/internal/report?days=30",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Agent-Secret",
+              "value": "={{ $env.ATELIER_AGENT_SECRET }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "code-pack",
+      "name": "Assemble Executive Digest",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        780,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const items = $input.all().map(i => i.json);\nreturn [{ json: { generatedAt: new Date().toISOString(), venue: 'Atelier Ochre', digest: items } }];"
+      }
+    },
+    {
+      "id": "err-trig-2",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        580
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "err-log-2",
+      "name": "Format Brief Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        580
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { alert: 'Daily Ops Brief Failed', error: $input.first().json, at: new Date().toISOString() } }];"
+      }
+    }
+  ],
+  "connections": {
+    "Daily 09:30 MYT Trigger": {
+      "main": [
+        [
+          {
+            "node": "Run Kitchen & Ops AI Agent",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Fetch 30-Day Analytics Report",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run Kitchen & Ops AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Assemble Executive Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch 30-Day Analytics Report": {
+      "main": [
+        [
+          {
+            "node": "Assemble Executive Digest",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Format Brief Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "versionId": "83aafc7a-0e36-4786-a95f-a20118a81a30",
+  "meta": {
+    "instanceId": "srv1302021-atelier-ochre",
+    "templateCredsSetupCompleted": true
+  }
+}

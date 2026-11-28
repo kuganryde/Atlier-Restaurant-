@@ -77,6 +77,23 @@ export function Reserve() {
             Confirm Reservation
           </button>
         </form>
+        <div className="mt-5 text-center">
+          <button
+            type="button"
+            onClick={() =>
+              window.dispatchEvent(
+                new CustomEvent('atelier:open-concierge', {
+                  detail: {
+                    prompt: `Please check availability on ${date} for ${party} ${party === 1 ? 'guest' : 'guests'} for the ${experience}.`,
+                  },
+                }),
+              )
+            }
+            className="text-sm text-ochre-hi underline decoration-[#6b5638] underline-offset-4 transition-colors hover:text-ivory"
+          >
+            Prefer conversational booking? Check seats &amp; reserve with our AI Concierge
+          </button>
+        </div>
       </div>
 
       <ReservationDialog open={open} onClose={() => setOpen(false)} date={date} party={party} experience={experience} />

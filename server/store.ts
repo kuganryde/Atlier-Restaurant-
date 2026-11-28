@@ -9,7 +9,9 @@ import {
   isOpenDay,
   slotStartMs,
   todayLocal,
+  type BookingSource,
   type Experience,
+  type InquiryRecord,
   type ReservationInput,
   type ReservationRecord,
   type Seating,
@@ -210,12 +212,12 @@ const MAX_PENDING = cfgInt('BOOKING_MAX_PENDING', 500);
 const MAX_PER_EMAIL_DAY = cfgInt('BOOKING_MAX_PER_EMAIL_DAY', 3);
 let pending = 0;
 
-function newRecord(input: Omit<ReservationInput, 'website' | 'consent'>): ReservationRecord {
+function newRecord(input: Omit<ReservationInput, 'website' | 'consent'>, source?: BookingSource): ReservationRecord {
   const { date, seating, party, experience, name, email, phone, notes } = input;
-  return { date, seating, party, experience, name, email, phone, notes, id: 'AO-' + crypto.randomBytes(4).toString('hex').toUpperCase(), createdAt: new Date().toISOString() };
+  return { date, seating, party, experience, name, email, phone, notes, ...(source ? { source } : {}), id: 'AO-' + crypto.randomBytes(4).toString('hex').toUpperCase(), createdAt: new Date().toISOString() };
 }
 
-export function book(input: ReservationInput): Promise<BookResult> {
+export function book(input: ReservationInput, source?: BookingSource): Promise<BookResult> {
   if (pending >= MAX_PENDING) return Promise.resolve({ ok: false, reason: 'busy' });
   pending++;
   return serial<BookResult>(() => {
@@ -229,7 +231,7 @@ export function book(input: ReservationInput): Promise<BookResult> {
       if (mine.filter((r) => Date.parse(r.createdAt) > dayAgo).length >= MAX_PER_EMAIL_DAY) return { ok: false, reason: 'email_limit' };
       const left = SEATS_PER_SEATING - (seatIndex.get(seatKey(input.date, input.seating)) ?? 0) - heldSeats(input.date, input.seating);
       if (input.party > left) return { ok: false, reason: 'full', seatsLeft: Math.max(0, left) };
-      const record = newRecord(input);
+      const record = newRecord(input, source);
       append(RES_FILE, record); // durable first, then the index: a crash never shows a seat that was not saved
       indexRecord(record);
       return { ok: true, record };
@@ -430,7 +432,7 @@ export function acceptOffer(id: string): Promise<AcceptResult> {
     if ((byEmail.get(e.email) ?? []).some((r) => isActive(r) && r.date === e.date && r.seating === seating)) return { ok: false, reason: 'duplicate' };
     const left = SEATS_PER_SEATING - (seatIndex.get(seatKey(e.date, seating)) ?? 0) - heldSeats(e.date, seating, now, e.id);
     if (e.party > left) return { ok: false, reason: 'full' };
-    const record = newRecord({ date: e.date, seating, party: e.party, experience: e.experience, name: e.name, email: e.email, phone: e.phone, notes: e.notes });
+    const record = newRecord({ date: e.date, seating, party: e.party, experience: e.experience, name: e.name, email: e.email, phone: e.phone, notes: e.notes }, 'waitlist');
     append(RES_FILE, record);
     indexRecord(record);
     emitWl({ type: 'status', id, status: 'accepted', reservationId: record.id });
@@ -514,6 +516,184 @@ export function unsubscribe(email: string): Promise<{ removed: boolean }> {
   });
 }
 
-export function addInquiry(row: { name: string; email: string; message: string }) {
-  return serial(() => append(INQ_FILE, { ...row, createdAt: new Date().toISOString() }));
+const inquiries: InquiryRecord[] = readLines<InquiryRecord>(INQ_FILE).map((r, i) => ({
+  ...r,
+  id: r.id || `INQ-${String(i + 1).padStart(4, '0')}`,
+}));
+
+export function addInquiry(row: { name: string; email: string; message: string; source?: 'form' | 'ai' }): Promise<InquiryRecord> {
+  return serial(() => {
+    const rec: InquiryRecord = {
+      id: 'INQ-' + crypto.randomBytes(4).toString('hex').toUpperCase(),
+      name: row.name,
+      email: row.email,
+      message: row.message,
+      source: row.source ?? 'form',
+      createdAt: new Date().toISOString(),
+    };
+    append(INQ_FILE, rec);
+    inquiries.push(rec);
+    return rec;
+  });
+}
+
+export const recentInquiries = (limit = 50): InquiryRecord[] =>
+  [...inquiries].reverse().slice(0, limit).map((i) => ({ ...i }));
+
+// ---- Runtime Admin & Agent Controls ----
+
+export interface RuntimeConfig {
+  conciergeEnabled: boolean;
+  autoReleaseEnabled: boolean;
+  n8nEventsEnabled: boolean;
+  llmProvider: 'auto' | 'ollama' | 'deepseek';
+}
+
+const CONFIG_FILE = path.join(DATA_DIR, 'agent-config.json');
+function loadRuntimeConfig(): RuntimeConfig {
+  const defaults: RuntimeConfig = {
+    conciergeEnabled: true,
+    autoReleaseEnabled: process.env.AUTO_RELEASE_UNCONFIRMED !== 'false',
+    n8nEventsEnabled: true,
+    llmProvider: (process.env.AI_PROVIDER as RuntimeConfig['llmProvider']) || 'auto',
+  };
+  try {
+    if (fs.existsSync(CONFIG_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) as Partial<RuntimeConfig>;
+      return { ...defaults, ...parsed };
+    }
+  } catch { /* fallback to defaults */ }
+  return defaults;
+}
+let runtimeConfig: RuntimeConfig = loadRuntimeConfig();
+
+export const getRuntimeConfig = (): RuntimeConfig => ({ ...runtimeConfig });
+
+export function setRuntimeConfig(patch: Partial<RuntimeConfig>): Promise<RuntimeConfig> {
+  return serial(() => {
+    runtimeConfig = { ...runtimeConfig, ...patch };
+    fs.writeFileSync(CONFIG_FILE, JSON.stringify(runtimeConfig, null, 2), { mode: 0o600 });
+    return { ...runtimeConfig };
+  });
+}
+
+// ---- Comprehensive Reservation & Agent Analytics Report ----
+
+export interface ReservationReport {
+  generatedAt: string;
+  windowDays: number;
+  from: string;
+  to: string;
+  totals: {
+    activeBookings: number;
+    covers: number;
+    reconfirmed: number;
+    reconfirmRatePct: number;
+    arrivedCovers: number;
+    noshowCovers: number;
+    noShowRatePct: number;
+    cancelledBookings: number;
+    autoReleasedBookings: number;
+    occupancyPct: number;
+  };
+  bySource: Record<string, { bookings: number; covers: number }>;
+  bySeating: Record<string, { bookings: number; covers: number }>;
+  byExperience: Record<string, { bookings: number; covers: number }>;
+  waitlist: { waiting: number; offered: number; accepted: number; expired: number; total: number };
+  inquiries: { total: number; recent: InquiryRecord[] };
+  upcomingNights: { date: string; covers: number; capacity: number; occupancyPct: number; waitlistCount: number; seatings: { seating: Seating; seatsLeft: number }[] }[];
+}
+
+export function reportSummary(windowDays = 30, now = Date.now()): ReservationReport {
+  const today = todayLocal(new Date(now));
+  const from = addDays(today, -windowDays);
+  const to = addDays(today, windowDays);
+
+  let activeBookings = 0, covers = 0, reconfirmed = 0, arrivedCovers = 0, noshowCovers = 0, cancelledBookings = 0, autoReleasedBookings = 0;
+  const bySource: Record<string, { bookings: number; covers: number }> = {};
+  const bySeating: Record<string, { bookings: number; covers: number }> = { '17:30': { bookings: 0, covers: 0 }, '20:45': { bookings: 0, covers: 0 } };
+  const byExperience: Record<string, { bookings: number; covers: number }> = {};
+
+  for (const r of byId.values()) {
+    if (r.date < from || r.date > to) continue;
+    if (!isActive(r)) {
+      cancelledBookings++;
+      if (r.cancelledBy === 'system') autoReleasedBookings++;
+      continue;
+    }
+    activeBookings++;
+    covers += r.party;
+    if (r.reconfirmedAt) reconfirmed++;
+    if (r.attendance === 'arrived') arrivedCovers += r.party;
+    if (r.attendance === 'noshow') noshowCovers += r.party;
+    const src = r.source || 'form';
+    bySource[src] = bySource[src] || { bookings: 0, covers: 0 };
+    bySource[src].bookings++;
+    bySource[src].covers += r.party;
+
+    bySeating[r.seating] = bySeating[r.seating] || { bookings: 0, covers: 0 };
+    bySeating[r.seating].bookings++;
+    bySeating[r.seating].covers += r.party;
+
+    byExperience[r.experience] = byExperience[r.experience] || { bookings: 0, covers: 0 };
+    byExperience[r.experience].bookings++;
+    byExperience[r.experience].covers += r.party;
+  }
+
+  let openNightsInRange = 0;
+  for (let d = from; d <= today; d = addDays(d, 1)) if (isOpenDay(d)) openNightsInRange++;
+  const totalCapacity = Math.max(1, openNightsInRange * SEATINGS.length * SEATS_PER_SEATING);
+  const pastCovers = [...byId.values()].filter((r) => isActive(r) && r.date >= from && r.date <= today).reduce((n, r) => n + r.party, 0);
+
+  const wlStats = { waiting: 0, offered: 0, accepted: 0, expired: 0, total: 0 };
+  for (const e of wl.values()) {
+    wlStats.total++;
+    if (e.status === 'waiting') wlStats.waiting++;
+    else if (e.status === 'offered') wlStats.offered++;
+    else if (e.status === 'accepted') wlStats.accepted++;
+    else if (e.status === 'expired') wlStats.expired++;
+  }
+
+  const upcomingNights: ReservationReport['upcomingNights'] = [];
+  for (let i = 0; upcomingNights.length < 10 && i < 60; i++) {
+    const d = addDays(today, i);
+    if (!isOpenDay(d)) continue;
+    const av = availability(d, now);
+    const cap = SEATINGS.length * SEATS_PER_SEATING;
+    const nightCovers = reservationsOn(d).filter(isActive).reduce((n, r) => n + r.party, 0);
+    upcomingNights.push({
+      date: d,
+      covers: nightCovers,
+      capacity: cap,
+      occupancyPct: Math.round((nightCovers / cap) * 100),
+      waitlistCount: waitlistOn(d).length,
+      seatings: av,
+    });
+  }
+
+  const decided = arrivedCovers + noshowCovers;
+  return {
+    generatedAt: new Date(now).toISOString(),
+    windowDays,
+    from,
+    to,
+    totals: {
+      activeBookings,
+      covers,
+      reconfirmed,
+      reconfirmRatePct: activeBookings ? Math.round((reconfirmed / activeBookings) * 100) : 0,
+      arrivedCovers,
+      noshowCovers,
+      noShowRatePct: decided ? Math.round((noshowCovers / decided) * 100) : 0,
+      cancelledBookings,
+      autoReleasedBookings,
+      occupancyPct: Math.min(100, Math.round((pastCovers / totalCapacity) * 100)),
+    },
+    bySource,
+    bySeating,
+    byExperience,
+    waitlist: wlStats,
+    inquiries: { total: inquiries.length, recent: recentInquiries(10) },
+    upcomingNights,
+  };
 }

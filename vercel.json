@@ -1,0 +1,17 @@
+{
+  "rewrites": [
+    { "source": "/api/:path*", "destination": "https://n8n.rydetechglobal.com/atelier-api/api/:path*" },
+    { "source": "/staff", "destination": "https://n8n.rydetechglobal.com/atelier-api/staff" },
+    { "source": "/staff/:path*", "destination": "https://n8n.rydetechglobal.com/atelier-api/staff/:path*" },
+    { "source": "/booking", "destination": "https://n8n.rydetechglobal.com/atelier-api/booking" },
+    { "source": "/booking/:path*", "destination": "https://n8n.rydetechglobal.com/atelier-api/booking/:path*" },
+    { "source": "/waitlist", "destination": "https://n8n.rydetechglobal.com/atelier-api/waitlist" },
+    { "source": "/waitlist/:path*", "destination": "https://n8n.rydetechglobal.com/atelier-api/waitlist/:path*" },
+    { "source": "/unsubscribe", "destination": "https://n8n.rydetechglobal.com/atelier-api/unsubscribe" },
+    { "source": "/newsletter/confirm", "destination": "https://n8n.rydetechglobal.com/atelier-api/newsletter/confirm" },
+    { "source": "/privacy", "destination": "https://n8n.rydetechglobal.com/atelier-api/privacy" },
+    { "source": "/terms", "destination": "https://n8n.rydetechglobal.com/atelier-api/terms" },
+    { "source": "/accessibility", "destination": "https://n8n.rydetechglobal.com/atelier-api/accessibility" },
+    { "source": "/.well-known/security.txt", "destination": "https://n8n.rydetechglobal.com/atelier-api/.well-known/security.txt" }
+  ]
+}
