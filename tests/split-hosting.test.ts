@@ -76,3 +76,15 @@ test('the VPS stack runs the app privately behind Caddy and hides the agent API 
   assert.match(env, /^STAFF_PASSWORD=/m);
   assert.ok(!/^(APP_URL|DATA_DIR|PORT)=/m.test(env), 'values the compose file sets are not repeated');
 });
+
+test('the app-only stack joins an existing network, publishes no port and passes the shared secrets', () => {
+  const dir = path.resolve('ops/app');
+  const compose = fs.readFileSync(path.join(dir, 'docker-compose.yml'), 'utf8');
+  assert.ok(!/^\s+ports:/m.test(compose), 'no published ports');
+  assert.match(compose, /external: true/);
+  for (const k of ['OCHRE_AGENT_TOKEN', 'OCHRE_EXPORT_TOKEN', 'OCHRE_WEBHOOK_SECRET', 'API_DOMAIN', 'SITE_URL', 'SHARED_NETWORK', 'N8N_CONTAINER']) {
+    assert.match(fs.readFileSync(path.join(dir, '.env.example'), 'utf8'), new RegExp(`^#?\\s*${k}=`, 'm'), k);
+  }
+  assert.match(fs.readFileSync(path.join(dir, 'README.md'), 'utf8'), /respond @internal 404/);
+  assert.equal(JSON.parse(fs.readFileSync(path.resolve('vercel.json'), 'utf8')).rewrites[0].destination, 'https://api.rydetechglobal.com/privacy');
+});
