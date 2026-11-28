@@ -3,6 +3,7 @@ import * as store from './store.ts';
 import { cancelledMails, changedMails, dayOfMail, nudge30Mail, reminder48Mail, releasedMails, reservationMails, send, staffNote, waitlistJoinedMails, waitlistOfferExpiredMail, waitlistOfferMail, reconfirmDeadline } from './mail.ts';
 import { slotStartMs } from '../src/shared/booking.ts';
 import { maybeSendBrief } from './brief.ts';
+import { emitN8nEvent } from './n8n.ts';
 
 // Self-service changes and the waitlist. Every state change goes through here so the right emails
 // always follow (cancel -> seats freed -> next waitlisted guest offered -> emails), whichever door
@@ -27,6 +28,7 @@ export async function cancelBooking(id: string, by: 'guest' | 'system' | 'staff'
   if (r.ok) {
     mail(cancelledMails(r.record, by));
     announceOffers(r.offers);
+    emitN8nEvent('reservation.cancelled', { id: r.record.id, date: r.record.date, seating: r.record.seating, party: r.record.party, by, waitlistOffersMade: r.offers.length });
     console.log(`[cancel] ${r.record.id} by ${by}`);
   }
   return r;
@@ -34,7 +36,10 @@ export async function cancelBooking(id: string, by: 'guest' | 'system' | 'staff'
 
 export async function reconfirmBooking(id: string) {
   const r = await store.reconfirm(id);
-  if (r.ok) console.log(`[reconfirm] ${r.record.id}`);
+  if (r.ok) {
+    emitN8nEvent('reservation.reconfirmed', { id: r.record.id, date: r.record.date, seating: r.record.seating, party: r.record.party });
+    console.log(`[reconfirm] ${r.record.id}`);
+  }
   return r;
 }
 
@@ -43,6 +48,7 @@ export async function changeBooking(id: string, to: { date: string; seating: Sea
   if (r.ok) {
     mail(changedMails({ ...r.record, ...to }, r.before));
     announceOffers(r.offers);
+    emitN8nEvent('reservation.modified', { id, before: r.before, after: to, waitlistOffersMade: r.offers.length });
     console.log(`[change] ${id}`);
   }
   return r;
@@ -60,6 +66,7 @@ export async function joinWaitlist(raw: unknown): Promise<JoinOutcome> {
   const r = await store.joinWaitlist({ date, seating: any ? 'any' : v.value.seating, party, experience, name, email, phone, notes });
   if (r.ok) {
     mail(waitlistJoinedMails(r.entry, r.position));
+    emitN8nEvent('waitlist.joined', { id: r.entry.id, date, seating: r.entry.seating, party, position: r.position });
     console.log(`[waitlist] ${r.entry.id} ${date} x${party}`);
     return { ok: true, id: r.entry.id, position: r.position };
   }

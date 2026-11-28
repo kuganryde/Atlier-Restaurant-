@@ -1,0 +1,110 @@
+{
+  "name": "Atelier Ochre \u2014 03 Private Dining Triage Agent",
+  "nodes": [
+    {
+      "id": "wh-inquiry",
+      "name": "Private Dining Inquiry Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "atelier-ochre-inquiry",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "atelier-ochre-inquiry",
+        "responseMode": "onReceived",
+        "responseCode": 200
+      }
+    },
+    {
+      "id": "http-triage",
+      "name": "Run Private Dining Triage AI",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        300
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://172.17.0.1:3020/api/internal/inquiries/triage",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Agent-Secret",
+              "value": "={{ $env.ATELIER_AGENT_SECRET }}"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ name: $json.body?.data?.name || $json.data?.name || 'Guest', email: $json.body?.data?.email || $json.data?.email || '', message: $json.body?.data?.message || $json.data?.message || '' }) }}"
+      }
+    },
+    {
+      "id": "err-trig-3",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        540
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "err-log-3",
+      "name": "Format Triage Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        540
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { alert: 'Private Dining Triage Error', error: $input.first().json, at: new Date().toISOString() } }];"
+      }
+    }
+  ],
+  "connections": {
+    "Private Dining Inquiry Webhook": {
+      "main": [
+        [
+          {
+            "node": "Run Private Dining Triage AI",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Format Triage Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "versionId": "faf21dd7-8729-4850-8891-cd426ecbe7af",
+  "meta": {
+    "instanceId": "srv1302021-atelier-ochre",
+    "templateCredsSetupCompleted": true
+  }
+}

@@ -11,6 +11,7 @@ import {
 } from '../src/shared/booking.ts';
 import * as store from './store.ts';
 import { reservationMails, send } from './mail.ts';
+import { emitN8nEvent } from './n8n.ts';
 
 export type CreateOutcome =
   | { ok: true; record: ReservationRecord }
@@ -24,10 +25,19 @@ export async function createReservation(raw: unknown, source: 'form' | 'ai' | 's
   const v = validateReservation(raw);
   if (!v.ok) return { ok: false, status: 422, code: 'invalid', message: 'Please check the highlighted fields.', fields: v.errors };
   try {
-    const r = await store.book(v.value);
+    const r = await store.book(v.value, source);
     if (r.ok) {
       // Confirmation goes through the rate-limited mail queue; never awaited, never fails the booking.
       for (const m of reservationMails(r.record)) void send(m);
+      emitN8nEvent('reservation.created', {
+        id: r.record.id,
+        date: r.record.date,
+        seating: r.record.seating,
+        party: r.record.party,
+        experience: r.record.experience,
+        source,
+        hasDietaryNotes: !!r.record.notes,
+      });
       // Log metadata only: no names, emails or notes in application logs.
       console.log(`[reservation] ${r.record.id} ${r.record.date} ${r.record.seating} x${r.record.party} via ${source}`);
       return { ok: true, record: r.record };

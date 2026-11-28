@@ -1,0 +1,127 @@
+{
+  "name": "Atelier Ochre \u2014 01 Reservation & Waitlist Orchestrator",
+  "nodes": [
+    {
+      "id": "wh-events",
+      "name": "Reservation Events Webhook",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        240,
+        300
+      ],
+      "webhookId": "atelier-ochre-events",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "atelier-ochre-events",
+        "responseMode": "onReceived",
+        "responseCode": 200
+      }
+    },
+    {
+      "id": "code-classify",
+      "name": "Classify & Enrich Event",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        300
+      ],
+      "parameters": {
+        "jsCode": "const body = $input.first().json.body || $input.first().json;\nconst event = body.event || 'unknown';\nconst data = body.data || {};\nconst needsAlert = ['reservation.created', 'reservation.cancelled', 'waitlist.joined'].includes(event);\nreturn [{\n  json: {\n    event,\n    timestamp: body.timestamp || new Date().toISOString(),\n    reservationId: data.id || null,\n    date: data.date || null,\n    seating: data.seating || null,\n    party: data.party || null,\n    source: data.source || null,\n    hasDietaryNotes: !!data.hasDietaryNotes,\n    needsAlert,\n    summary: `[Atelier Ochre] ${event} \u00b7 ${data.id || ''} ${data.date || ''} ${data.seating || ''} x${data.party || ''}`.trim()\n  }\n}];"
+      }
+    },
+    {
+      "id": "http-refresh-report",
+      "name": "Fetch Live Occupancy Snapshot",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        760,
+        300
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://172.17.0.1:3020/api/internal/report?days=30",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "X-Agent-Secret",
+              "value": "={{ $env.ATELIER_AGENT_SECRET }}"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "err-trig-1",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        540
+      ],
+      "parameters": {}
+    },
+    {
+      "id": "err-log-1",
+      "name": "Format Error Alert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        540
+      ],
+      "parameters": {
+        "jsCode": "return [{ json: { alert: 'Atelier Ochre Orchestrator Error', error: $input.first().json, at: new Date().toISOString() } }];"
+      }
+    }
+  ],
+  "connections": {
+    "Reservation Events Webhook": {
+      "main": [
+        [
+          {
+            "node": "Classify & Enrich Event",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Classify & Enrich Event": {
+      "main": [
+        [
+          {
+            "node": "Fetch Live Occupancy Snapshot",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Format Error Alert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true
+  },
+  "versionId": "0f6e806f-d28c-4c1d-bea0-259c6b8bf0e4",
+  "meta": {
+    "instanceId": "srv1302021-atelier-ochre",
+    "templateCredsSetupCompleted": true
+  }
+}

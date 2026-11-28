@@ -1,11 +1,9 @@
-import dotenv from 'dotenv';
+import 'dotenv/config';
 import path from 'path';
 import { createServer as createViteServer } from 'vite';
 import { createApp } from './server/app.ts';
 import { registerStatic } from './server/static.ts';
 import { startScheduler } from './server/bookingActions.ts';
-
-dotenv.config();
 
 const port = parseInt(process.env.PORT || '3000', 10);
 const isProd = process.env.NODE_ENV === 'production';

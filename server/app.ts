@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import express, { type NextFunction, type Request, type RequestHandler, type Response } from 'express';
 import {
   MAX_ADVANCE_DAYS,
@@ -16,9 +17,11 @@ import { registerPages } from './pages.ts';
 import { registerStaff } from './staff.ts';
 import { registerLegal } from './legal.ts';
 import { AiUnavailable, runAgent, type ChatTurn } from './agent/agent.ts';
-import { aiEnabled } from './agent/deepseek.ts';
+import { activeProvider, aiEnabled } from './agent/deepseek.ts';
+import { generateServiceBrief, triageInquiry } from './agent/opsAgent.ts';
 import { cleanText } from './agent/guardrails.ts';
-import { chatAdmit, chatPrecheck } from './agent/abuse.ts';
+import { chatAdmit, chatPrecheck, providerCallsToday } from './agent/abuse.ts';
+import { emitN8nEvent, n8nApiSecret, n8nEnabled, recentN8nEvents } from './n8n.ts';
 import { issueChatPass, requireChatPass, requireHuman, turnstileSiteKey } from './humanCheck.ts';
 import { globalLimit, loadShed, rateLimit, cfgInt } from './limits.ts';
 import { inquiryMail, newsletterConfirmMail, newsletterMail, reservationMails, send } from './mail.ts';
@@ -98,7 +101,14 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
     chatAdmit,
   ];
 
-  app.get('/api/health', (_req, res) => res.json({ ok: true }));
+  app.get('/api/health', (_req, res) => {
+    const prov = activeProvider();
+    res.json({
+      ok: true,
+      ai: { enabled: aiEnabled(), provider: prov.provider, model: prov.model },
+      n8n: { enabled: n8nEnabled() },
+    });
+  });
 
   // RFC 9116: where security researchers should report a problem. Served by the app (static serving skips dot-folders).
   app.get('/.well-known/security.txt', (_req, res) => {
@@ -212,9 +222,10 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
       return res.status(422).json({ error: 'Please add your name, a valid email and a short message.' });
     }
     try {
-      await store.addInquiry({ name, email, message });
+      const rec = await store.addInquiry({ name, email, message, source: 'form' });
       void send(inquiryMail({ name, email, message }));
-      res.status(201).json({ ok: true });
+      emitN8nEvent('inquiry.created', { id: rec.id, name, email, message, source: 'form' });
+      res.status(201).json({ ok: true, id: rec.id });
     } catch (err) {
       console.error('inquiry failed', err);
       res.status(500).json({ error: 'Could not send your enquiry. Please email events@atelierochre.com.' });
@@ -234,6 +245,66 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
       if (!(err instanceof AiUnavailable)) console.error('chat failed', err instanceof Error ? err.message : err);
       // Graceful degradation: the site and the booking form keep working when the AI does not.
       res.status(503).json({ error: 'The concierge is resting for a moment. Please use the booking form, or try again shortly.' });
+    }
+  });
+
+  // ---- Internal n8n & Multi-Agent Bridge API (protected by X-Agent-Secret) ----
+  const requireAgentSecret: RequestHandler = (req, res, next) => {
+    const want = n8nApiSecret();
+    if (!want) return res.status(404).json({ error: 'Internal agent bridge disabled.' });
+    const got = String(req.headers['x-agent-secret'] ?? '');
+    const a = crypto.createHash('sha256').update(got).digest();
+    const b = crypto.createHash('sha256').update(want).digest();
+    if (!got || !crypto.timingSafeEqual(a, b)) return res.status(401).json({ error: 'Unauthorized.' });
+    next();
+  };
+
+  app.get('/api/internal/report', requireAgentSecret, (req, res) => {
+    const days = Math.min(90, Math.max(1, Number(req.query.days) || 30));
+    const prov = activeProvider();
+    res.json({
+      report: store.reportSummary(days),
+      agent: {
+        enabled: aiEnabled(),
+        provider: prov.provider,
+        model: prov.model,
+        callsToday: providerCallsToday(),
+        config: store.getRuntimeConfig(),
+      },
+      n8n: { enabled: n8nEnabled(), recentEvents: recentN8nEvents() },
+    });
+  });
+
+  app.get('/api/internal/availability', requireAgentSecret, (req, res) => {
+    const date = String(req.query.date ?? todayLocal());
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: 'Invalid date.' });
+    res.json({ date, open: isOpenDay(date), seatings: isOpenDay(date) ? store.availability(date) : [] });
+  });
+
+  app.post('/api/internal/brief/generate', requireAgentSecret, async (req, res) => {
+    const date = typeof req.body?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(req.body.date) ? req.body.date : todayLocal();
+    res.json(await generateServiceBrief(date));
+  });
+
+  app.post('/api/internal/inquiries/triage', requireAgentSecret, async (req, res) => {
+    const name = cleanText(req.body?.name, 80);
+    const email = cleanText(req.body?.email, 254);
+    const message = cleanText(req.body?.message, 1000);
+    if (!name || !message) return res.status(400).json({ error: 'Missing name or message.' });
+    res.json(await triageInquiry({ name, email, message }));
+  });
+
+  app.post('/api/internal/chat', requireAgentSecret, async (req, res) => {
+    const turns = sanitiseTurns(req.body?.messages);
+    if (!turns) return res.status(400).json({ error: 'Provide messages array ending with a user turn.' });
+    if (!aiEnabled()) return res.status(503).json({ error: 'Concierge is currently disabled.' });
+    const pending = typeof req.body?.pending === 'string' ? req.body.pending.slice(0, 2000) : null;
+    const channelId = cleanText(req.body?.channelId || 'n8n-omnichannel', 64);
+    try {
+      res.json(await runAgent(turns, pending, `n8n:${channelId}`));
+    } catch (err) {
+      if (!(err instanceof AiUnavailable)) console.error('internal chat failed', err instanceof Error ? err.message : err);
+      res.status(503).json({ error: 'Agent temporarily unavailable.' });
     }
   });
 
