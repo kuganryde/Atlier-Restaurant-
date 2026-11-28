@@ -38,10 +38,11 @@ function securityHeaders(isProd: boolean) {
         [
           "default-src 'self'",
           "script-src 'self' https://challenges.cloudflare.com",
-          "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-          "font-src 'self' https://fonts.gstatic.com",
+          "style-src 'self' 'unsafe-inline'",
+          // data: because Vite inlines very small font files (a few kB) into the stylesheet.
+          "font-src 'self' data:",
           "img-src 'self' data:",
-          "connect-src 'self'",
+          "connect-src 'self' https://challenges.cloudflare.com",
           'frame-src https://challenges.cloudflare.com',
           "frame-ancestors 'none'",
           "base-uri 'self'",

@@ -84,7 +84,7 @@ const setCookie = (res: Response, value: string, maxAgeSec: number) =>
 
 // ---------------- rendering ----------------
 
-const css = `*{box-sizing:border-box}body{margin:0;background:#11100e;color:#d8d1c5;font:14px/1.5 Arial,sans-serif}
+const css = `*{box-sizing:border-box}body{margin:0;background:#11100e;color:#d8d1c5;font:14px/1.5 Arial,sans-serif;font-variant-numeric:tabular-nums}
 a{color:#e3c9a0}h1,h2,h3{font-family:Georgia,serif;font-weight:400;color:#f3efe6;margin:0}
 .wrap{max-width:1180px;margin:0 auto;padding:20px}
 header.bar{display:flex;flex-wrap:wrap;gap:14px;justify-content:space-between;align-items:center;border-bottom:1px solid #3a332b;padding-bottom:14px;margin-bottom:18px}

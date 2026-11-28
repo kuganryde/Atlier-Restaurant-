@@ -123,7 +123,23 @@ test('the production CSP allows Cloudflare Turnstile and nothing else new', asyn
     const csp = r.headers.get('content-security-policy')!;
     assert.match(csp, /script-src 'self' https:\/\/challenges\.cloudflare\.com;/);
     assert.match(csp, /frame-src https:\/\/challenges\.cloudflare\.com;/);
+    assert.match(csp, /connect-src 'self' https:\/\/challenges\.cloudflare\.com;/);
     assert.ok(!/script-src[^;]*unsafe-inline/.test(csp), 'still no inline scripts');
+  } finally {
+    prod.close();
+  }
+});
+
+test('typefaces are self-hosted: no Google Fonts link, and the production CSP names no font host', async () => {
+  const html = fs.readFileSync(path.resolve('index.html'), 'utf8');
+  assert.ok(!/fonts\.(googleapis|gstatic)\.com/.test(html), 'index.html must not load fonts from Google');
+  const prod = createApp({ isProd: true }).listen(0);
+  try {
+    const r = await realFetch(`http://127.0.0.1:${(prod.address() as AddressInfo).port}/api/health`);
+    const csp = r.headers.get('content-security-policy')!;
+    assert.ok(!/googleapis|gstatic/.test(csp));
+    assert.match(csp, /font-src 'self' data:;/);
+    assert.match(csp, /style-src 'self' 'unsafe-inline';/);
   } finally {
     prod.close();
   }

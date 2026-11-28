@@ -187,7 +187,7 @@ function ReservationDialog({ open, onClose, date, party, experience }: { open: b
                   <label key={s} className={`flex min-h-14 cursor-pointer flex-col justify-center rounded-lg border px-4 ${seating === s ? 'border-ochre-hi bg-[#241c14]' : 'border-[#3a332b]'} ${full ? 'cursor-not-allowed opacity-45' : ''}`}>
                     <input type="radio" name="seating" value={s} checked={seating === s} disabled={full} onChange={() => setSeating(s)} className="sr-only" />
                     <span className="font-serif text-xl">{s}</span>
-                    <span className="text-xs text-muted">{left === undefined ? 'Checking…' : full ? 'Unavailable' : `${left} seats left`}</span>
+                    <span className="text-xs tabular-nums text-muted">{left === undefined ? 'Checking…' : full ? 'Unavailable' : `${left} seats left`}</span>
                   </label>
                 );
               })}
