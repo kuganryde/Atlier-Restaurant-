@@ -16,6 +16,7 @@ import {
   type WaitlistEntry,
 } from '../src/shared/booking.ts';
 import { cfgInt } from './limits.ts';
+import { capFor } from './admin.ts';
 
 // Append-only JSONL files. Fine for a single-instance restaurant site; swap for
 // Postgres/Supabase behind the same interface when running multiple instances.
@@ -183,7 +184,7 @@ export function availability(date: string, now = Date.now()) {
   const taken = seatsTaken(date);
   return SEATINGS.map((seating) => ({
     seating,
-    seatsLeft: Math.max(0, SEATS_PER_SEATING - taken[seating] - heldSeats(date, seating, now)),
+    seatsLeft: Math.max(0, capFor(date, seating) - taken[seating] - heldSeats(date, seating, now)),
   }));
 }
 
@@ -227,7 +228,7 @@ export function book(input: ReservationInput): Promise<BookResult> {
       if (dupe) return { ok: false, reason: 'duplicate', record: dupe };
       const dayAgo = Date.now() - 24 * 3600 * 1000;
       if (mine.filter((r) => Date.parse(r.createdAt) > dayAgo).length >= MAX_PER_EMAIL_DAY) return { ok: false, reason: 'email_limit' };
-      const left = SEATS_PER_SEATING - (seatIndex.get(seatKey(input.date, input.seating)) ?? 0) - heldSeats(input.date, input.seating);
+      const left = capFor(input.date, input.seating) - (seatIndex.get(seatKey(input.date, input.seating)) ?? 0) - heldSeats(input.date, input.seating);
       if (input.party > left) return { ok: false, reason: 'full', seatsLeft: Math.max(0, left) };
       const record = newRecord(input);
       append(RES_FILE, record); // durable first, then the index: a crash never shows a seat that was not saved
@@ -265,6 +266,11 @@ export function reconfirm(id: string): Promise<{ ok: true; record: ReservationRe
 
 export function markReminder(id: string, kind: 'r48' | 'r30' | 'r4' | 'released'): Promise<void> {
   return serial(() => emit({ type: 'reminder', id, kind, at: new Date().toISOString() }));
+}
+
+/** Seats may have opened without a cancellation (an admin raised a cap or reopened a night): offer them to the waitlist. */
+export function recheckWaitlist(date: string, now = Date.now()): Promise<WaitlistEntry[]> {
+  return serial(() => offerFreedSeats(date, now));
 }
 
 // ---- staff dashboard ----
@@ -337,7 +343,7 @@ export function modify(id: string, to: { date: string; seating: Seating; party: 
     if ((byEmail.get(r.email) ?? []).some((o) => o.id !== id && isActive(o) && o.date === to.date && o.seating === to.seating)) return { ok: false, reason: 'duplicate' };
     const sameSlot = r.date === to.date && r.seating === to.seating;
     const taken = (seatIndex.get(seatKey(to.date, to.seating)) ?? 0) - (sameSlot ? r.party : 0);
-    const left = SEATS_PER_SEATING - taken - heldSeats(to.date, to.seating);
+    const left = capFor(to.date, to.seating) - taken - heldSeats(to.date, to.seating);
     if (to.party > left) return { ok: false, reason: 'full', seatsLeft: Math.max(0, left) };
     const before = { date: r.date, seating: r.seating, party: r.party };
     emit({ type: 'modify', id, at: new Date().toISOString(), ...to });
@@ -371,7 +377,7 @@ function offerFreedSeats(date: string, now = Date.now()): WaitlistEntry[] {
   if (slotStartMs(date, SEATINGS[SEATINGS.length - 1]) <= now) return made;
   for (const seating of SEATINGS) {
     if (slotStartMs(date, seating) <= now) continue;
-    let free = SEATS_PER_SEATING - (seatIndex.get(seatKey(date, seating)) ?? 0) - heldSeats(date, seating, now);
+    let free = capFor(date, seating) - (seatIndex.get(seatKey(date, seating)) ?? 0) - heldSeats(date, seating, now);
     for (const e of waitingFor(date)) {
       if (e.status !== 'waiting' || free <= 0) continue;
       if ((e.seating === 'any' || e.seating === seating) && e.party <= free) {
@@ -394,7 +400,7 @@ export function joinWaitlist(input: { date: string; seating: Seating | 'any'; pa
     const seatings = input.seating === 'any' ? [...SEATINGS] : [input.seating];
     if (seatings.every((s) => slotStartMs(input.date, s) <= now)) return { ok: false, reason: 'past' };
     // Only a genuinely full night needs a waitlist; otherwise they should simply book.
-    const fits = seatings.some((s) => slotStartMs(input.date, s) > now && SEATS_PER_SEATING - (seatIndex.get(seatKey(input.date, s)) ?? 0) - heldSeats(input.date, s, now) >= input.party);
+    const fits = seatings.some((s) => slotStartMs(input.date, s) > now && capFor(input.date, s) - (seatIndex.get(seatKey(input.date, s)) ?? 0) - heldSeats(input.date, s, now) >= input.party);
     if (fits) return { ok: false, reason: 'available' };
     const mine = [...wl.values()].filter((e) => e.email === input.email && (e.status === 'waiting' || e.status === 'offered'));
     if (mine.some((e) => e.date === input.date && (e.seating === input.seating || e.seating === 'any' || input.seating === 'any'))) return { ok: false, reason: 'duplicate' };
@@ -428,7 +434,7 @@ export function acceptOffer(id: string): Promise<AcceptResult> {
     if (!liveOffer(e, now)) return { ok: false, reason: 'expired' };
     const seating = e.offerSeating!;
     if ((byEmail.get(e.email) ?? []).some((r) => isActive(r) && r.date === e.date && r.seating === seating)) return { ok: false, reason: 'duplicate' };
-    const left = SEATS_PER_SEATING - (seatIndex.get(seatKey(e.date, seating)) ?? 0) - heldSeats(e.date, seating, now, e.id);
+    const left = capFor(e.date, seating) - (seatIndex.get(seatKey(e.date, seating)) ?? 0) - heldSeats(e.date, seating, now, e.id);
     if (e.party > left) return { ok: false, reason: 'full' };
     const record = newRecord({ date: e.date, seating, party: e.party, experience: e.experience, name: e.name, email: e.email, phone: e.phone, notes: e.notes });
     append(RES_FILE, record);

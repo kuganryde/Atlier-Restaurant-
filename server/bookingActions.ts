@@ -3,6 +3,7 @@ import * as store from './store.ts';
 import { cancelledMails, changedMails, dayOfMail, nudge30Mail, reminder48Mail, releasedMails, reservationMails, send, staffNote, waitlistJoinedMails, waitlistOfferExpiredMail, waitlistOfferMail, reconfirmDeadline } from './mail.ts';
 import { slotStartMs } from '../src/shared/booking.ts';
 import { maybeSendBrief } from './brief.ts';
+import * as admin from './admin.ts';
 
 // Self-service changes and the waitlist. Every state change goes through here so the right emails
 // always follow (cancel -> seats freed -> next waitlisted guest offered -> emails), whichever door
@@ -18,6 +19,18 @@ export function announceOffers(offers: WaitlistEntry[]) {
     mail(waitlistOfferMail(e));
     mail(staffNote(`Waitlist offer ${e.id}`, [`${e.name} <${e.email}> offered ${e.date} ${e.offerSeating} x${e.party} until ${e.offerExpiresAt}`], `wl-offer-staff-${e.id}-${e.offerExpiresAt}`));
   }
+}
+
+/**
+ * Admin changes how many seats are on sale for a seating (0 closes it, null restores the counter).
+ * If that frees seats, the waitlist is offered them straight away, exactly as after a cancellation.
+ */
+export async function setCapacity(date: string, seating: Seating, cap: number | null, note?: string) {
+  admin.setCap(date, seating, cap, note);
+  const offers = await store.recheckWaitlist(date);
+  announceOffers(offers);
+  console.log(`[capacity] ${date} ${seating} -> ${cap ?? 'default'}${offers.length ? `, ${offers.length} waitlist offer(s)` : ''}`);
+  return { offers: offers.length };
 }
 
 export const canChange = (r: Pick<ReservationRecord, 'date' | 'seating'>, now = Date.now()) => slotStartMs(r.date, r.seating) > now;
