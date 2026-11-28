@@ -36,6 +36,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      actions: read # upload-sarif reads the workflow run; without it the upload fails on private repos
       security-events: write # upload the SARIF report to the Security tab
     steps:
       - uses: actions/checkout@v4
@@ -61,12 +62,6 @@ jobs:
           format: sarif
           output: trivy-image.sarif
           severity: CRITICAL,HIGH,MEDIUM
-      - name: Upload scan to code scanning
-        if: always() && hashFiles('trivy-image.sarif') != ''
-        uses: github/codeql-action/upload-sarif@v3
-        with:
-          sarif_file: trivy-image.sarif
-          category: container-image
       # Gate: a fixable high or critical vulnerability, or any secret baked into the image, fails
       # the build. Unfixed upstream issues are reported above but do not block, since nothing in
       # this repo can resolve them.
@@ -80,3 +75,19 @@ jobs:
           ignore-unfixed: true
           exit-code: '1'
           skip-setup-trivy: true
+      # The steps below run after the gate, even when it fails, so the full report is always kept.
+      # Code scanning needs GitHub Code Security on a private repository (same rule as codeql.yml),
+      # so there the report is kept as a workflow artifact instead of failing the build.
+      - name: Keep scan report (private repository)
+        if: always() && github.event.repository.private && hashFiles('trivy-image.sarif') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-image-sarif
+          path: trivy-image.sarif
+          retention-days: 30
+      - name: Upload scan to code scanning (public repository)
+        if: always() && !github.event.repository.private && hashFiles('trivy-image.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-image.sarif
+          category: container-image
