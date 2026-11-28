@@ -117,7 +117,9 @@ export function registerAgentApi(app: Express) {
   app.get('/api/agent/reservations', auth, (req, res) => {
     const r = range(req, res);
     if (!r) return;
-    const limit = Math.min(2000, Number(req.query.limit) || 2000);
+    // Clamp to 1..2000: a negative limit would make slice() drop rows from the end instead of capping.
+    const asked = Math.trunc(Number(req.query.limit));
+    const limit = Number.isFinite(asked) && asked >= 1 ? Math.min(2000, asked) : 2000;
     res.json({
       from: r.from,
       to: r.to,

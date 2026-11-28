@@ -96,6 +96,11 @@ test('reservation lists carry no names or emails and enforce a sane date range',
   assert.equal((await call(`/api/agent/reservations?from=${to}&to=${from}`)).status, 400, 'from after to');
   assert.equal((await call(`/api/agent/reservations?from=${todayLocal()}&to=${addDays(todayLocal(), 200)}`)).status, 400, 'range too long');
   assert.equal((await call('/api/agent/reservations?from=garbage&to=garbage')).status, 400);
+  const all = JSON.parse(raw).reservations.length;
+  const neg = await (await call(`/api/agent/reservations?from=${from}&to=${to}&limit=-1`)).json();
+  assert.equal(neg.reservations.length, all, 'a negative limit is ignored, not used to drop rows');
+  const one = await (await call(`/api/agent/reservations?from=${from}&to=${to}&limit=1`)).json();
+  assert.equal(one.reservations.length, 1);
 });
 
 test('stats add up: covers, outcomes, cancellations by cause, fill rate honouring closures, and revenue only when a spend is set', async () => {
