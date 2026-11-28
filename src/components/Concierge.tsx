@@ -104,7 +104,7 @@ export function Concierge() {
   return (
     <>
       {open && (
-        <section aria-label="AI concierge" className="fixed bottom-24 right-4 z-50 flex h-[min(600px,calc(100dvh-8rem))] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-line-gold bg-[#161412] shadow-2xl">
+        <section aria-label="AI concierge" className="fixed bottom-24 right-4 z-50 flex h-[min(600px,calc(100dvh-8rem))] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-line-gold bg-[#161412] ring-1 ring-black/60">
           <header className="flex items-center justify-between border-b border-line px-4 py-3">
             <div>
               <h2 className="font-display text-xl leading-none">Concierge</h2>

@@ -1,8 +1,16 @@
+/* Self-hosted typefaces (bundled by Vite, cached immutably): no third-party font requests, so no visitor
+   address is sent to Google, the CSP can drop two hosts, and text paints without a render-blocking CDN hop. */
+@import "@fontsource-variable/hanken-grotesk/index.css";
+@import "@fontsource-variable/newsreader/opsz.css";
+@import "@fontsource-variable/newsreader/wght-italic.css"; /* italics are small text: weight axis only, 80 kB lighter */
+@import "@fontsource/pinyon-script/latin-400.css";
+@import "@fontsource/noto-serif-devanagari/devanagari-400.css";
+@import "@fontsource/noto-serif-devanagari/devanagari-500.css";
 @import "tailwindcss";
 
 @theme {
-  --font-sans: "Hanken Grotesk", system-ui, -apple-system, sans-serif;
-  --font-serif: "Newsreader", Georgia, serif;
+  --font-sans: "Hanken Grotesk Variable", "Hanken Grotesk", system-ui, -apple-system, sans-serif;
+  --font-serif: "Newsreader Variable", "Newsreader", Georgia, serif;
   --font-script: "Pinyon Script", cursive;
   --font-deva: "Noto Serif Devanagari", "Tiro Devanagari Hindi", serif;
   --color-ink: #11100e;
@@ -35,6 +43,9 @@ body {
 :focus-visible { outline: 2px solid var(--color-ochre-hi); outline-offset: 3px; }
 
 .font-display { font-family: var(--font-serif); letter-spacing: -0.02em; }
+/* Even line lengths in headings, and no one-word last lines in paragraphs. */
+h1, h2, h3, h4 { text-wrap: balance; }
+p, li { text-wrap: pretty; }
 
 .btn-ochre {
   background: linear-gradient(135deg, #e8963f, #c9692a);
@@ -43,6 +54,7 @@ body {
   transition: filter .2s, transform .2s;
 }
 .btn-ochre:hover { filter: brightness(1.1); transform: translateY(-1px); }
+.btn-ochre:active { transform: scale(.985); transition-duration: .08s; }
 .btn-ochre:disabled { filter: grayscale(.6) brightness(.8); cursor: not-allowed; transform: none; }
 
 .marquee-track { display: flex; width: max-content; animation: marquee 36s linear infinite; }

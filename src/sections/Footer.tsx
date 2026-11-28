@@ -76,7 +76,7 @@ export function Footer() {
             <div data-reveal className={col}>
               <h3 className={h3}>Seasonal Service<br />Hours</h3>
               <p className={sub}>The Hearth</p>
-              <p className={body}>Wednesday – Sunday<br />Dinner: 17:30 – 23:30<br />Closed Monday &amp; Tuesday</p>
+              <p className={`${body} tabular-nums`}>Wednesday – Sunday<br />Dinner: 17:30 – 23:30<br />Closed Monday &amp; Tuesday</p>
             </div>
             <div data-reveal className={col}>
               <h3 className={h3}>Private Dining<br />&amp; Salons</h3>
