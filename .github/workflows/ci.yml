@@ -16,6 +16,9 @@ jobs:
       - run: bun run lint
       - run: bun run test
       - run: bun run build
+      # Guards against generic AI-generated UI patterns creeping back in (default purple gradients, emoji icons, buzzwords).
+      - name: UI pattern audit
+        run: python3 -I scripts/vibe_audit.py ./src --fail-on high
       # Reads bun.lock (what actually ships). The old `npm audit` step could not run here (no npm
       # lockfile) and was allowed to fail, so it never checked anything. Now a high or critical
       # advisory in a production dependency fails the build.
