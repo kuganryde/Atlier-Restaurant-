@@ -48,7 +48,7 @@ async function login() {
   const r = await post('/staff/login', { password: process.env.STAFF_PASSWORD! });
   assert.equal(r.status, 303);
   const cookie = (r.headers.get('set-cookie') ?? '').split(';')[0];
-  assert.match(cookie, /^ao_staff=v1\./);
+  assert.match(cookie, /^ao_staff=v2\./);
   const html = await (await get(`/staff?date=${main}`, cookie)).text();
   const csrf = /name="csrf" value="([a-f0-9]{32})"/.exec(html)?.[1];
   assert.ok(csrf, 'dashboard exposes a csrf token');
