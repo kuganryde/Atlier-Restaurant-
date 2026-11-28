@@ -10,6 +10,12 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Node type definitions must match the runtime (Node 22 in the Dockerfile and CI). Newer majors
+      # describe APIs Node 22 does not have, so code would type-check and then fail at runtime.
+      # Bump this together with the runtime, not on its own.
+      - dependency-name: '@types/node'
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule:

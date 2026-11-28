@@ -1,9 +1,8 @@
 import 'dotenv/config';
-import express from 'express';
 import path from 'path';
-import fs from 'fs';
 import { createServer as createViteServer } from 'vite';
 import { createApp } from './server/app.ts';
+import { registerStatic } from './server/static.ts';
 import { startScheduler } from './server/bookingActions.ts';
 
 const port = parseInt(process.env.PORT || '3000', 10);
@@ -17,11 +16,7 @@ async function start() {
     const vite = await createViteServer({ server: { middlewareMode: true }, appType: 'spa' });
     app.use(vite.middlewares);
   } else {
-    const dist = path.resolve(process.cwd(), 'dist');
-    if (!fs.existsSync(dist)) throw new Error('dist/ not found. Run `npm run build` first.');
-    app.use('/assets', express.static(path.join(dist, 'assets'), { immutable: true, maxAge: '1y' }));
-    app.use(express.static(dist, { maxAge: '1h' }));
-    app.get('*', (_req, res) => res.sendFile(path.join(dist, 'index.html')));
+    registerStatic(app, path.resolve(process.cwd(), 'dist'));
   }
 
   app.listen(port, '0.0.0.0', () => console.log(`Atelier Ochre running at http://localhost:${port}`));
