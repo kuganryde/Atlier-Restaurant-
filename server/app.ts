@@ -9,6 +9,7 @@ import {
 } from '../src/shared/booking.ts';
 import * as store from './store.ts';
 import { VENUE } from '../src/shared/venue.ts';
+import { emit } from './events.ts';
 import { appUrl } from './env.ts';
 import { createReservation } from './bookingService.ts';
 import { joinWaitlist } from './bookingActions.ts';
@@ -176,7 +177,10 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
     if (!verifyConfirmToken(e, t)) return res.type('html').status(400).send(invalidConfirmPage());
     try {
       const { created } = await store.subscribe(e);
-      if (created) void send(newsletterMail(e, unsubscribeUrl(e))); // welcome only on the first confirmation
+      if (created) {
+        void send(newsletterMail(e, unsubscribeUrl(e))); // welcome only on the first confirmation
+        emit('newsletter.confirmed', {});
+      }
       res.type('html').send(subscribedPage());
     } catch (err) {
       console.error('confirm failed', err);
@@ -212,7 +216,8 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
       return res.status(422).json({ error: 'Please add your name, a valid email and a short message.' });
     }
     try {
-      await store.addInquiry({ name, email, message });
+      const inq = await store.addInquiry({ name, email, message });
+      emit('inquiry.received', { id: inq.id });
       void send(inquiryMail({ name, email, message }));
       res.status(201).json({ ok: true });
     } catch (err) {

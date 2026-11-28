@@ -211,12 +211,12 @@ const MAX_PENDING = cfgInt('BOOKING_MAX_PENDING', 500);
 const MAX_PER_EMAIL_DAY = cfgInt('BOOKING_MAX_PER_EMAIL_DAY', 3);
 let pending = 0;
 
-function newRecord(input: Omit<ReservationInput, 'website' | 'consent'>): ReservationRecord {
+function newRecord(input: Omit<ReservationInput, 'website' | 'consent'>, source?: ReservationRecord['source']): ReservationRecord {
   const { date, seating, party, experience, name, email, phone, notes } = input;
-  return { date, seating, party, experience, name, email, phone, notes, id: 'AO-' + crypto.randomBytes(4).toString('hex').toUpperCase(), createdAt: new Date().toISOString() };
+  return { date, seating, party, experience, name, email, phone, notes, source, id: 'AO-' + crypto.randomBytes(4).toString('hex').toUpperCase(), createdAt: new Date().toISOString() };
 }
 
-export function book(input: ReservationInput): Promise<BookResult> {
+export function book(input: ReservationInput, source?: ReservationRecord['source']): Promise<BookResult> {
   if (pending >= MAX_PENDING) return Promise.resolve({ ok: false, reason: 'busy' });
   pending++;
   return serial<BookResult>(() => {
@@ -230,7 +230,7 @@ export function book(input: ReservationInput): Promise<BookResult> {
       if (mine.filter((r) => Date.parse(r.createdAt) > dayAgo).length >= MAX_PER_EMAIL_DAY) return { ok: false, reason: 'email_limit' };
       const left = capFor(input.date, input.seating) - (seatIndex.get(seatKey(input.date, input.seating)) ?? 0) - heldSeats(input.date, input.seating);
       if (input.party > left) return { ok: false, reason: 'full', seatsLeft: Math.max(0, left) };
-      const record = newRecord(input);
+      const record = newRecord(input, source);
       append(RES_FILE, record); // durable first, then the index: a crash never shows a seat that was not saved
       indexRecord(record);
       return { ok: true, record };
@@ -436,7 +436,7 @@ export function acceptOffer(id: string): Promise<AcceptResult> {
     if ((byEmail.get(e.email) ?? []).some((r) => isActive(r) && r.date === e.date && r.seating === seating)) return { ok: false, reason: 'duplicate' };
     const left = capFor(e.date, seating) - (seatIndex.get(seatKey(e.date, seating)) ?? 0) - heldSeats(e.date, seating, now, e.id);
     if (e.party > left) return { ok: false, reason: 'full' };
-    const record = newRecord({ date: e.date, seating, party: e.party, experience: e.experience, name: e.name, email: e.email, phone: e.phone, notes: e.notes });
+    const record = newRecord({ date: e.date, seating, party: e.party, experience: e.experience, name: e.name, email: e.email, phone: e.phone, notes: e.notes }, 'waitlist');
     append(RES_FILE, record);
     indexRecord(record);
     emitWl({ type: 'status', id, status: 'accepted', reservationId: record.id });
@@ -520,6 +520,22 @@ export function unsubscribe(email: string): Promise<{ removed: boolean }> {
   });
 }
 
-export function addInquiry(row: { name: string; email: string; message: string }) {
-  return serial(() => append(INQ_FILE, { ...row, createdAt: new Date().toISOString() }));
+// ---- enquiries (private dining etc.) ----
+export interface Inquiry { id: string; name: string; email: string; message: string; createdAt: string }
+const inquiries = new Map<string, Inquiry>();
+const inqId = (createdAt: string, email: string) => 'inq_' + crypto.createHash('sha1').update(`${createdAt}|${email}`).digest('hex').slice(0, 8);
+for (const r of readLines<Omit<Inquiry, 'id'> & { id?: string }>(INQ_FILE)) {
+  const id = r.id ?? inqId(r.createdAt, r.email); // rows written before ids existed get a stable derived one
+  inquiries.set(id, { ...r, id });
 }
+export function addInquiry(row: { name: string; email: string; message: string }): Promise<Inquiry> {
+  return serial(() => {
+    const createdAt = new Date().toISOString();
+    const inq: Inquiry = { ...row, createdAt, id: 'inq_' + crypto.randomBytes(4).toString('hex') };
+    append(INQ_FILE, inq);
+    inquiries.set(inq.id, inq);
+    return inq;
+  });
+}
+export const getInquiry = (id: string): Inquiry | undefined => (inquiries.has(id) ? { ...inquiries.get(id)! } : undefined);
+export const listInquiries = (limit = 100): Inquiry[] => [...inquiries.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit).map((i) => ({ ...i }));

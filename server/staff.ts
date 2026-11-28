@@ -19,6 +19,8 @@ import { createReservation } from './bookingService.ts';
 import { cancelBooking } from './bookingActions.ts';
 import { esc } from './emailTemplate.ts';
 import { WindowCounter, cfgInt } from './limits.ts';
+import { emit } from './events.ts';
+import { DIET } from './flags.ts';
 
 // Staff dashboard: one shared password (STAFF_PASSWORD), a signed HttpOnly session cookie, and a
 // CSRF token on every action. Server-rendered with no JavaScript so the site's strict CSP holds.
@@ -135,7 +137,6 @@ const stepOpen = (date: string, dir: 1 | -1): string => {
   return addDays(date, dir);
 };
 
-const DIET = /allerg|gluten|nut|shellfish|dairy|lactose|vegan|vegetarian|halal|pork|pregnan|celiac|coeliac|intoleran|jain|kosher/i;
 const telHref = (p: string) => `tel:${p.replace(/[^\d+]/g, '')}`;
 const timeLabel = (iso: string) => new Intl.DateTimeFormat('en-GB', { timeZone: VENUE.timeZone, hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date(iso));
 
@@ -328,6 +329,7 @@ export function registerStaff(app: Express) {
       case 'noshow':
       case 'clear':
         await store.setAttendance(id, op === 'clear' ? null : op);
+        emit('attendance.marked', { id, state: op === 'clear' ? null : op, date: r.date });
         console.log(`[staff] ${op} ${id}`);
         return back('marked');
       case 'note':

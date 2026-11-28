@@ -4,11 +4,11 @@ import * as store from './store.ts';
 import { appUrl } from './env.ts';
 import { detailCard, esc, layout, p } from './emailTemplate.ts';
 import { send, teamTo, type Mail } from './mail.ts';
+import { DIET } from './flags.ts';
 
 // Daily service brief: one email to the team each morning with the night's covers, dietary notes,
 // unconfirmed guests and waitlist, so the kitchen and floor start from the same page.
 
-const DIET = /allerg|gluten|nut|shellfish|dairy|lactose|vegan|vegetarian|halal|pork|pregnan|celiac|coeliac|intoleran|jain|kosher/i;
 
 export function briefMail(date: string): Mail | null {
   const active = store.reservationsOn(date).filter((r) => r.status !== 'cancelled');
