@@ -1,6 +1,7 @@
 // Cloudflare Turnstile in the browser. The widget is "interaction-only": visitors see nothing unless
 // Cloudflare needs a click to be sure they are human. When the server has no keys configured
 // (/api/config returns null) every call resolves to undefined and the forms work exactly as before.
+import { API_BASE } from './api.ts';
 
 interface TurnstileApi {
   render: (el: HTMLElement, opts: Record<string, unknown>) => string;
@@ -16,7 +17,7 @@ let siteKey: Promise<string | null> | undefined;
 let script: Promise<void> | undefined;
 
 const config = () =>
-  (siteKey ??= fetch('/api/config')
+  (siteKey ??= fetch(`${API_BASE}/api/config`)
     .then((r) => (r.ok ? r.json() : { turnstileSiteKey: null }))
     .then((c: { turnstileSiteKey: string | null }) => c.turnstileSiteKey)
     .catch(() => null));

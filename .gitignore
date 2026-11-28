@@ -7,3 +7,5 @@ data/
 *.log
 .env*
 !.env.example
+ops/n8n/.env
+ops/n8n/app.env

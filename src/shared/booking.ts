@@ -32,6 +32,8 @@ export interface ReservationInput {
 export interface ReservationRecord extends Omit<ReservationInput, 'website' | 'consent'> {
   id: string;
   createdAt: string;
+  /** How the booking arrived (absent on older records). */
+  source?: 'form' | 'ai' | 'staff' | 'waitlist';
   /** Absent means active (older records predate cancellations). */
   status?: 'active' | 'cancelled';
   reconfirmedAt?: string;

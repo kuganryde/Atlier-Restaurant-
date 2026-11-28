@@ -1,0 +1,131 @@
+# Atelier Ochre stack for a small VPS: the app (booking API, staff dashboard, guest pages), n8n (the agents),
+# Postgres (n8n's own data) and Caddy (automatic HTTPS). Only Caddy is exposed to the internet (ports 80 and 443).
+# The public website itself is hosted on Vercel and calls the app's API.
+# Runbook: ops/n8n/README.md
+name: ochre-automation
+
+services:
+  caddy:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      N8N_DOMAIN: ${N8N_DOMAIN:?set N8N_DOMAIN in .env}
+      API_DOMAIN: ${API_DOMAIN:?set API_DOMAIN in .env}
+      ACME_EMAIL: ${ACME_EMAIL:?set ACME_EMAIL in .env}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - n8n
+      - app
+
+  app:
+    # Built from this repository (the Dockerfile at the repo root). Rebuild after pulling: docker compose up -d --build app
+    build:
+      context: ../..
+    restart: unless-stopped
+    expose:
+      - "3000"
+    env_file:
+      - ./app.env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DATA_DIR: /app/data
+      TRUST_PROXY_HOPS: "1" # exactly one hop in front of the app: Caddy
+      APP_URL: https://${API_DOMAIN}
+      SITE_URL: ${SITE_URL:?set SITE_URL in .env}
+      # n8n and the app talk over the private Docker network, never over the internet.
+      N8N_WEBHOOK_URL: http://n8n:5678/webhook/${OCHRE_WEBHOOK_PATH:-ochre-events}
+      N8N_WEBHOOK_SECRET: ${OCHRE_WEBHOOK_SECRET:?set OCHRE_WEBHOOK_SECRET in .env}
+      AGENT_API_TOKEN: ${OCHRE_AGENT_TOKEN:?set OCHRE_AGENT_TOKEN in .env}
+      AGENT_EXPORT_TOKEN: ${OCHRE_EXPORT_TOKEN:?set OCHRE_EXPORT_TOKEN in .env}
+    volumes:
+      - app_data:/app/data # reservations, waitlist, newsletter, enquiries: the system of record
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+  n8n:
+    # Pin N8N_VERSION in .env once you have a version you have tested (see README, "Updating").
+    image: docker.n8n.io/n8nio/n8n:${N8N_VERSION:-latest}
+    restart: unless-stopped
+    expose:
+      - "5678"
+    environment:
+      # --- database
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_DATABASE: n8n
+      DB_POSTGRESDB_USER: n8n
+      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      # --- identity and URLs
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:?set N8N_ENCRYPTION_KEY in .env}
+      N8N_HOST: ${N8N_DOMAIN}
+      N8N_PROTOCOL: https
+      N8N_PORT: "5678"
+      WEBHOOK_URL: https://${N8N_DOMAIN}/
+      N8N_PROXY_HOPS: "1"
+      N8N_SECURE_COOKIE: "true"
+      # --- time: schedules in the workflows are Malaysia time
+      GENERIC_TIMEZONE: Asia/Kuala_Lumpur
+      TZ: Asia/Kuala_Lumpur
+      # --- hardening and housekeeping
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      N8N_PAYLOAD_SIZE_MAX: "2"
+      N8N_RESTRICT_FILE_ACCESS_TO: /files
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "168"
+      # The workflows read their settings from the environment (no n8n credentials to wire up).
+      # This lets expressions read env vars, and is acceptable because this n8n has one owner.
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      OCHRE_APP_URL: http://app:3000 # private network: the agent API is never reached over the internet
+      OCHRE_AGENT_TOKEN: ${OCHRE_AGENT_TOKEN:?set OCHRE_AGENT_TOKEN in .env}
+      OCHRE_EXPORT_TOKEN: ${OCHRE_EXPORT_TOKEN:?set OCHRE_EXPORT_TOKEN in .env}
+      OCHRE_WEBHOOK_SECRET: ${OCHRE_WEBHOOK_SECRET:?set OCHRE_WEBHOOK_SECRET in .env}
+      DEEPSEEK_API_KEY: ${DEEPSEEK_API_KEY:?set DEEPSEEK_API_KEY in .env}
+      DEEPSEEK_MODEL: ${DEEPSEEK_MODEL:-deepseek-chat}
+      DEEPSEEK_PRICE_IN: ${DEEPSEEK_PRICE_IN:-0.28}
+      DEEPSEEK_PRICE_OUT: ${DEEPSEEK_PRICE_OUT:-1.10}
+      RESEND_API_KEY: ${RESEND_API_KEY:?set RESEND_API_KEY in .env}
+      OCHRE_ALERT_FROM: ${OCHRE_ALERT_FROM:?set OCHRE_ALERT_FROM in .env}
+      OCHRE_ALERT_EMAIL: ${OCHRE_ALERT_EMAIL:?set OCHRE_ALERT_EMAIL in .env}
+    volumes:
+      - n8n_data:/home/node/.n8n
+      - ./files:/files
+      - ./workflows:/import/workflows:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: n8n
+      POSTGRES_DB: n8n
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U n8n -d n8n"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  app_data:
+  n8n_data:
+  postgres_data:
+  caddy_data:
+  caddy_config:

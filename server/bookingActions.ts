@@ -3,6 +3,9 @@ import * as store from './store.ts';
 import { cancelledMails, changedMails, dayOfMail, nudge30Mail, reminder48Mail, releasedMails, reservationMails, send, staffNote, waitlistJoinedMails, waitlistOfferExpiredMail, waitlistOfferMail, reconfirmDeadline } from './mail.ts';
 import { slotStartMs } from '../src/shared/booking.ts';
 import { maybeSendBrief } from './brief.ts';
+import * as admin from './admin.ts';
+import { emit } from './events.ts';
+import { flagsFor } from './flags.ts';
 
 // Self-service changes and the waitlist. Every state change goes through here so the right emails
 // always follow (cancel -> seats freed -> next waitlisted guest offered -> emails), whichever door
@@ -16,8 +19,21 @@ const mail = (ms: { to: unknown }[] | { to: unknown }) => {
 export function announceOffers(offers: WaitlistEntry[]) {
   for (const e of offers) {
     mail(waitlistOfferMail(e));
+    emit('waitlist.offered', { id: e.id, date: e.date, seating: e.offerSeating, party: e.party, expiresAt: e.offerExpiresAt });
     mail(staffNote(`Waitlist offer ${e.id}`, [`${e.name} <${e.email}> offered ${e.date} ${e.offerSeating} x${e.party} until ${e.offerExpiresAt}`], `wl-offer-staff-${e.id}-${e.offerExpiresAt}`));
   }
+}
+
+/**
+ * Admin changes how many seats are on sale for a seating (0 closes it, null restores the counter).
+ * If that frees seats, the waitlist is offered them straight away, exactly as after a cancellation.
+ */
+export async function setCapacity(date: string, seating: Seating, cap: number | null, note?: string) {
+  admin.setCap(date, seating, cap, note);
+  const offers = await store.recheckWaitlist(date);
+  announceOffers(offers);
+  console.log(`[capacity] ${date} ${seating} -> ${cap ?? 'default'}${offers.length ? `, ${offers.length} waitlist offer(s)` : ''}`);
+  return { offers: offers.length };
 }
 
 export const canChange = (r: Pick<ReservationRecord, 'date' | 'seating'>, now = Date.now()) => slotStartMs(r.date, r.seating) > now;
@@ -26,6 +42,7 @@ export async function cancelBooking(id: string, by: 'guest' | 'system' | 'staff'
   const r = await store.cancel(id, by, now);
   if (r.ok) {
     mail(cancelledMails(r.record, by));
+    emit('reservation.cancelled', { id: r.record.id, by, date: r.record.date, seating: r.record.seating, party: r.record.party });
     announceOffers(r.offers);
     console.log(`[cancel] ${r.record.id} by ${by}`);
   }
@@ -34,7 +51,10 @@ export async function cancelBooking(id: string, by: 'guest' | 'system' | 'staff'
 
 export async function reconfirmBooking(id: string) {
   const r = await store.reconfirm(id);
-  if (r.ok) console.log(`[reconfirm] ${r.record.id}`);
+  if (r.ok) {
+    emit('reservation.reconfirmed', { id: r.record.id, date: r.record.date, seating: r.record.seating });
+    console.log(`[reconfirm] ${r.record.id}`);
+  }
   return r;
 }
 
@@ -42,6 +62,7 @@ export async function changeBooking(id: string, to: { date: string; seating: Sea
   const r = await store.modify(id, to);
   if (r.ok) {
     mail(changedMails({ ...r.record, ...to }, r.before));
+    emit('reservation.changed', { id, date: to.date, seating: to.seating, party: to.party, from: r.before, flags: flagsFor(r.record) });
     announceOffers(r.offers);
     console.log(`[change] ${id}`);
   }
@@ -60,6 +81,7 @@ export async function joinWaitlist(raw: unknown): Promise<JoinOutcome> {
   const r = await store.joinWaitlist({ date, seating: any ? 'any' : v.value.seating, party, experience, name, email, phone, notes });
   if (r.ok) {
     mail(waitlistJoinedMails(r.entry, r.position));
+    emit('waitlist.joined', { id: r.entry.id, date, party, position: r.position });
     console.log(`[waitlist] ${r.entry.id} ${date} x${party}`);
     return { ok: true, id: r.entry.id, position: r.position };
   }
@@ -76,6 +98,7 @@ export async function acceptOffer(id: string) {
   const r = await store.acceptOffer(id);
   if (r.ok) {
     mail(reservationMails(r.record));
+    emit('waitlist.accepted', { id, reservationId: r.record.id, date: r.record.date, seating: r.record.seating, party: r.record.party });
     console.log(`[waitlist] ${id} accepted -> ${r.record.id}`);
   }
   return r;

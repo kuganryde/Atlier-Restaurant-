@@ -22,3 +22,6 @@ export function verifyLink(kind: LinkKind, id: unknown, token: unknown): id is s
 const url = (path: string, kind: LinkKind, id: string) => `${appUrl()}${path}?id=${encodeURIComponent(id)}&t=${mac(kind, id)}`;
 export const manageUrl = (reservationId: string) => url('/booking', 'manage', reservationId);
 export const offerUrl = (waitlistId: string) => url('/waitlist/offer', 'offer', waitlistId);
+
+/** Signed link that downloads the booking as a calendar file. Same credential as the manage link. */
+export const calendarUrl = (reservationId: string) => url('/booking/calendar.ics', 'manage', reservationId);

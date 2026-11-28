@@ -9,12 +9,15 @@ import {
 } from '../src/shared/booking.ts';
 import * as store from './store.ts';
 import { VENUE } from '../src/shared/venue.ts';
-import { appUrl } from './env.ts';
+import { emit } from './events.ts';
+import { bookingLinks } from './bookingLinks.ts';
+import { allowedOrigins, appUrl } from './env.ts';
 import { createReservation } from './bookingService.ts';
 import { joinWaitlist } from './bookingActions.ts';
 import { registerPages } from './pages.ts';
 import { registerStaff } from './staff.ts';
 import { registerLegal } from './legal.ts';
+import { registerAgentApi } from './agentApi.ts';
 import { AiUnavailable, runAgent, type ChatTurn } from './agent/agent.ts';
 import { aiEnabled } from './agent/deepseek.ts';
 import { cleanText } from './agent/guardrails.ts';
@@ -78,6 +81,20 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
   app.use(express.urlencoded({ extended: false, limit: '8kb' }));
 
   // Every /api call: generous per-IP ceiling against floods; stricter route limits below.
+  // The website may be hosted elsewhere (Vercel) and call this API from the browser. Only the exact origins in
+  // SITE_URL / ALLOWED_ORIGINS are answered; no cookies are ever involved, so credentials stay off.
+  app.use('/api', (req, res, next) => {
+    const origin = req.headers.origin;
+    if (origin && allowedOrigins().includes(origin)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-Chat-Pass');
+      res.setHeader('Access-Control-Max-Age', '600');
+    }
+    if (req.method === 'OPTIONS') return void res.status(204).end();
+    next();
+  });
   app.use('/api', rateLimit([240, 60_000]));
 
   const reservationLimits: RequestHandler[] = [
@@ -129,7 +146,7 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
       return res.status(201).json({ id: 'AO-00000000' });
     }
     const out = await createReservation(req.body, 'form');
-    if (out.ok) return res.status(201).json({ id: out.record.id });
+    if (out.ok) return res.status(201).json({ id: out.record.id, links: bookingLinks(out.record) });
     if (out.status === 503) res.setHeader('Retry-After', '5');
     res.status(out.status).json({ error: out.message, ...(out.fields ? { fields: out.fields } : {}) });
   });
@@ -145,6 +162,8 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
   registerPages(app, rateLimit([40, 60_000]));
   // Staff dashboard: password-gated, disabled entirely unless STAFF_PASSWORD is set.
   registerStaff(app);
+  // The API n8n uses. Disabled (404) unless AGENT_API_TOKEN is set.
+  registerAgentApi(app);
   registerLegal(app, rateLimit([60, 60_000]));
 
   app.post('/api/newsletter', rateLimit([6, 60_000], [20, 3_600_000]), requireHuman, async (req, res) => {
@@ -176,7 +195,10 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
     if (!verifyConfirmToken(e, t)) return res.type('html').status(400).send(invalidConfirmPage());
     try {
       const { created } = await store.subscribe(e);
-      if (created) void send(newsletterMail(e, unsubscribeUrl(e))); // welcome only on the first confirmation
+      if (created) {
+        void send(newsletterMail(e, unsubscribeUrl(e))); // welcome only on the first confirmation
+        emit('newsletter.confirmed', {});
+      }
       res.type('html').send(subscribedPage());
     } catch (err) {
       console.error('confirm failed', err);
@@ -212,7 +234,8 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
       return res.status(422).json({ error: 'Please add your name, a valid email and a short message.' });
     }
     try {
-      await store.addInquiry({ name, email, message });
+      const inq = await store.addInquiry({ name, email, message });
+      emit('inquiry.received', { id: inq.id });
       void send(inquiryMail({ name, email, message }));
       res.status(201).json({ ok: true });
     } catch (err) {

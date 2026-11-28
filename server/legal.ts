@@ -1,7 +1,7 @@
 import type { Express, RequestHandler } from 'express';
 import { VENUE, addressLine } from '../src/shared/venue.ts';
 import { esc } from './emailTemplate.ts';
-import { appUrl } from './env.ts';
+import { siteUrl } from './env.ts';
 
 // Privacy, Terms and Accessibility pages. These are DRAFTS written from what the system actually
 // does. Until a lawyer has reviewed them and LEGAL_REVIEWED=true is set, every page carries a
@@ -22,7 +22,7 @@ nav.legal{margin-top:40px;border-top:1px solid #3a332b;padding-top:14px;font-siz
 
 const ph = (s: string) => `<span class="ph">[${esc(s)}]</span>`;
 const shell = (title: string, body: string) => `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · ${esc(VENUE.name)}</title><meta name="robots" content="index,follow"><style>${css}</style></head><body><main>
-<a class="brand" href="${esc(appUrl())}/">Atelier <b>Ochre</b></a>
+<a class="brand" href="${esc(siteUrl())}/">Atelier <b>Ochre</b></a>
 <h1>${esc(title)}</h1><p class="meta">Last updated ${UPDATED}</p>
 ${reviewed() ? '' : '<div class="draft"><strong>Draft for legal review.</strong> This page has not yet been approved by a lawyer. Items in <span class="ph">[brackets]</span> must be completed before launch.</div>'}
 ${body}

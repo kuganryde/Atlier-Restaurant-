@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CheckCircle2, MessageSquare, Send, X } from 'lucide-react';
 import { api, ApiError } from '../lib/api.ts';
 import { humanToken } from '../lib/turnstile.ts';
+import { BookingActions, type BookingLinks } from './BookingActions.tsx';
 import { formatDate } from '../shared/booking.ts';
 
 interface Msg {
@@ -14,6 +15,7 @@ interface Booking {
   seating: string;
   party: number;
   experience: string;
+  links?: BookingLinks;
 }
 interface Action {
   label: string;
@@ -132,6 +134,7 @@ export function Concierge() {
                 <p className="mt-2 text-body">Reference <strong className="tracking-wider text-ochre-hi">{booking.id}</strong></p>
                 <p className="text-muted">{formatDate(booking.date)} at {booking.seating} · {booking.party} {booking.party === 1 ? 'guest' : 'guests'}</p>
                 <p className="text-muted">{booking.experience}</p>
+                <BookingActions links={booking.links} compact />
                 <p className="mt-2 text-xs text-faint">A confirmation email is on its way.</p>
               </div>
             )}

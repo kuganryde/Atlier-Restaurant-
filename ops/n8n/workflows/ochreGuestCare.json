@@ -1,0 +1,380 @@
+{
+  "name": "Ochre · Guest care (thank-you emails)",
+  "id": "ochreGuestCare",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "**Guest care (daily 10:30 Malaysia time).** Finds guests whom staff marked as arrived last night and asks the app to send each one a single thank-you email. No AI, no cost. The app refuses anyone not marked as arrived, anyone already thanked, and does nothing at all while this agent is switched off in the dashboard.\n\nReminders, reconfirmation and waitlist offers are built into the app and keep working without n8n.",
+        "height": 220,
+        "width": 680
+      },
+      "id": "ede5bfef-8d89-eca4-10fd-5d9f16c94d87",
+      "name": "Note 0",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        240,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 10 * * *"
+            }
+          ]
+        }
+      },
+      "id": "856df7c0-ccf5-9732-4e55-3c529381bdc6",
+      "name": "Every morning",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "timeout": 20000
+        },
+        "method": "GET",
+        "url": "={{ $env.OCHRE_APP_URL }}/api/agent/settings",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.OCHRE_AGENT_TOKEN }}"
+            }
+          ]
+        }
+      },
+      "id": "d464ea5a-49d3-59e9-c7b4-844a666d3635",
+      "name": "Agent settings",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.agents.guestCare.mayRun }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "48e510e2-d477-33c8-b2c4-97cadbbdafe7",
+      "name": "Guest care allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        800,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "    const my = new Date(Date.now() + 8 * 3600 * 1000);\n    const y = new Date(Date.UTC(my.getUTCFullYear(), my.getUTCMonth(), my.getUTCDate() - 1)).toISOString().slice(0, 10);\n    return [{ json: { from: y, to: y } }];"
+      },
+      "id": "3d2cc20a-5397-4717-edbf-bcc27b95a363",
+      "name": "Yesterday",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1080,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "timeout": 20000
+        },
+        "method": "GET",
+        "url": "={{ $env.OCHRE_APP_URL }}/api/agent/reservations",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.OCHRE_AGENT_TOKEN }}"
+            }
+          ]
+        },
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "from",
+              "value": "={{ $json.from }}"
+            },
+            {
+              "name": "to",
+              "value": "={{ $json.to }}"
+            }
+          ]
+        }
+      },
+      "id": "b3eac72e-3c40-6803-78d1-41361b039618",
+      "name": "Read yesterday",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1360,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "    const rows = ($input.first().json.reservations || []).filter((r) => r.status === 'active' && r.attendance === 'arrived' && !r.thanked);\n    return rows.map((r) => ({ json: { reservationId: r.id } }));"
+      },
+      "id": "5db2ed2c-b00c-2cb8-fe5b-4fb9a126c0fc",
+      "name": "Who attended",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1640,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "timeout": 20000,
+          "batching": {
+            "batch": {
+              "batchSize": 1,
+              "batchInterval": 1500
+            }
+          }
+        },
+        "method": "POST",
+        "url": "={{ $env.OCHRE_APP_URL }}/api/agent/guest-care/thanks",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.OCHRE_AGENT_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ reservationId: $json.reservationId }) }}"
+      },
+      "id": "d0111d33-7787-fd3b-866f-c68dc081a940",
+      "name": "Send thank-you",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "    const sent = $input.all().filter((i) => i.json.sent === true).length;\n    return [{ json: { agent: 'guestCare', status: 'ok', summary: 'Thank-you emails sent (' + sent + ')', tokensIn: 0, tokensOut: 0, costUsd: 0, durationMs: 0 } }];"
+      },
+      "id": "e998d334-c9e1-551e-7bf8-81d3702e441b",
+      "name": "Summarise",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "timeout": 20000
+        },
+        "method": "POST",
+        "url": "={{ $env.OCHRE_APP_URL }}/api/agent/runs",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.OCHRE_AGENT_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "id": "15c8a4ee-ef2f-8b3c-1cc0-ebab5f1e8c15",
+      "name": "Log run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2480,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {},
+      "id": "58443a68-d57a-4ce3-acfa-2f5dcaeacf98",
+      "name": "Run now (manual)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        600
+      ]
+    }
+  ],
+  "connections": {
+    "Run now (manual)": {
+      "main": [
+        [
+          {
+            "node": "Agent settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every morning": {
+      "main": [
+        [
+          {
+            "node": "Agent settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent settings": {
+      "main": [
+        [
+          {
+            "node": "Guest care allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guest care allowed?": {
+      "main": [
+        [
+          {
+            "node": "Yesterday",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Yesterday": {
+      "main": [
+        [
+          {
+            "node": "Read yesterday",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read yesterday": {
+      "main": [
+        [
+          {
+            "node": "Who attended",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Who attended": {
+      "main": [
+        [
+          {
+            "node": "Send thank-you",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send thank-you": {
+      "main": [
+        [
+          {
+            "node": "Summarise",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarise": {
+      "main": [
+        [
+          {
+            "node": "Log run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kuala_Lumpur",
+    "errorWorkflow": "ochreError"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}
