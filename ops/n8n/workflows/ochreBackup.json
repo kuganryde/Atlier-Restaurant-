@@ -1,0 +1,264 @@
+{
+  "name": "Ochre · Nightly backup",
+  "id": "ochreBackup",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "**Nightly backup (03:15 Malaysia time).** Downloads a full copy of the restaurant's data (bookings, waitlist, newsletter, enquiries, admin settings) from the app and saves it on this VPS under /files/backups. This is what protects you if the website's disk is ever wiped. The host script backup.sh prunes old copies and can push them off-site. Restore with: npx tsx scripts/restore.ts <file> --data-dir <dir>",
+        "height": 230,
+        "width": 700
+      },
+      "id": "ac042501-1f69-7a5a-af5a-e9ed63ad66df",
+      "name": "Note 0",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        240,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "15 3 * * *"
+            }
+          ]
+        }
+      },
+      "id": "a7aec94d-8e89-0d62-8d7d-5d59313debe9",
+      "name": "Every night",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "timeout": 20000
+        },
+        "method": "GET",
+        "url": "={{ $env.OCHRE_APP_URL }}/api/agent/export",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.OCHRE_EXPORT_TOKEN }}"
+            }
+          ]
+        }
+      },
+      "id": "6abeeea8-b814-fa73-f0af-50189e6fe8b5",
+      "name": "Download export",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 10000
+    },
+    {
+      "parameters": {
+        "jsCode": "    const b = $input.first().json;\n    if (!b || !b.files || typeof b.files['reservations.jsonl'] !== 'string' || !b.sha256) throw new Error('The export did not look like a backup bundle');\n    const size = Object.values(b.files).reduce((n, s) => n + s.length, 0);\n    const stamp = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);\n    return [{ json: { ...b, fileName: 'ochre-' + stamp + '.json', sizeKb: Math.round(size / 1024) } }];"
+      },
+      "id": "41ccccad-4969-ad35-0999-9c0ac8adada6",
+      "name": "Check the bundle",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        800,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "toJson",
+        "mode": "each",
+        "binaryPropertyName": "data",
+        "options": {
+          "fileName": "={{ $json.fileName }}"
+        }
+      },
+      "id": "54ca951e-5eea-41bf-deb2-91af0a59ed89",
+      "name": "To file",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.1,
+      "position": [
+        1080,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "=/files/backups/{{ $binary.data.fileName }}",
+        "dataPropertyName": "data",
+        "options": {}
+      },
+      "id": "20e9fc8b-b232-305d-81e3-a9ac9300b024",
+      "name": "Save on the VPS",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1,
+      "position": [
+        1360,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "    const b = $('Check the bundle').first().json;\n    return [{ json: { agent: 'watchdog', status: 'ok', summary: 'Backup stored: ' + b.fileName + ' (' + b.sizeKb + ' KB)', tokensIn: 0, tokensOut: 0, costUsd: 0, durationMs: 0 } }];"
+      },
+      "id": "d0a9406b-3e27-ee72-5dee-52100be5b450",
+      "name": "Run record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1640,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "timeout": 20000
+        },
+        "method": "POST",
+        "url": "={{ $env.OCHRE_APP_URL }}/api/agent/runs",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.OCHRE_AGENT_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "id": "3d6278b4-83f6-729c-2612-c10311b2efc1",
+      "name": "Log run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1920,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {},
+      "id": "4af8bd4e-f90f-7286-6853-865f1f8f8cfc",
+      "name": "Run now (manual)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        600
+      ]
+    }
+  ],
+  "connections": {
+    "Run now (manual)": {
+      "main": [
+        [
+          {
+            "node": "Download export",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every night": {
+      "main": [
+        [
+          {
+            "node": "Download export",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Download export": {
+      "main": [
+        [
+          {
+            "node": "Check the bundle",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check the bundle": {
+      "main": [
+        [
+          {
+            "node": "To file",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "To file": {
+      "main": [
+        [
+          {
+            "node": "Save on the VPS",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Save on the VPS": {
+      "main": [
+        [
+          {
+            "node": "Run record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run record": {
+      "main": [
+        [
+          {
+            "node": "Log run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kuala_Lumpur",
+    "errorWorkflow": "ochreError"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

@@ -1,0 +1,26 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$N8N_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+
+	# OPTIONAL: lock the n8n editor to your own address. The website calls /webhook/* from Render, whose
+	# addresses change, so the webhook must stay public; it is protected by the signature check instead.
+	# Uncomment and put your own IP (find it by searching "what is my ip"):
+	#
+	# @editor {
+	# 	not path /webhook/* /healthz
+	# 	not remote_ip 203.0.113.10
+	# }
+	# respond @editor 403
+
+	reverse_proxy n8n:5678
+}

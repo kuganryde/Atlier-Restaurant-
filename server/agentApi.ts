@@ -180,6 +180,7 @@ export function registerAgentApi(app: Express) {
     if (!notify.hit('*').ok) return fail(res, 429, 'Notification budget for this hour is used up.');
     const key = typeof req.body?.key === 'string' ? cleanText(req.body.key, 80) : undefined;
     void send(staffReportMail(subject, text, key));
+    console.log(`[agent] staff report queued: ${subject.slice(0, 80)}`);
     res.status(202).json({ queued: true });
   });
 
@@ -199,6 +200,7 @@ export function registerAgentApi(app: Express) {
     const tokensIn = n(b.tokensIn ?? 0, 5_000_000), tokensOut = n(b.tokensOut ?? 0, 5_000_000), costUsd = n(b.costUsd ?? 0, 5), durationMs = n(b.durationMs ?? 0, 3_600_000);
     if (!admin.AGENTS.includes(agent) || !['ok', 'error', 'skipped'].includes(status) || [tokensIn, tokensOut, costUsd, durationMs].some(Number.isNaN)) return fail(res, 422, 'Invalid run record.');
     const run = admin.addRun({ agent, status: status as 'ok', summary: cleanText(b.summary, 300), tokensIn, tokensOut, costUsd, durationMs });
+    console.log(`[agent] run ${agent} ${status} ${costUsd ? '$' + costUsd : ''}`.trim());
     res.status(201).json({ id: run.id });
   });
 

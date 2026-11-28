@@ -1,0 +1,116 @@
+{
+  "name": "Ochre · Error alert",
+  "id": "ochreError",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "**Error alert.** Every other Ochre workflow reports here when it fails. The email goes straight through Resend, not through the app, so you are told even when the app is the thing that is down. One email per failing workflow per hour.",
+        "height": 230,
+        "width": 520
+      },
+      "id": "c213546d-9570-dc99-213f-4339075d255c",
+      "name": "Note 0",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        240,
+        100
+      ]
+    },
+    {
+      "parameters": {},
+      "id": "63a01f5c-cd15-d36a-4000-81976abbdd2e",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "    const e = $input.first().json;\n    const wf = (e.workflow && e.workflow.name) || 'a workflow';\n    const node = (e.execution && e.execution.lastNodeExecuted) || 'unknown step';\n    const msg = (e.execution && e.execution.error && e.execution.error.message) || 'no message';\n    const hour = new Date().toISOString().slice(0, 13);\n    return [{ json: { key: 'n8n-error-' + wf.replace(/[^a-z0-9]+/gi, '-') + '-' + hour, subject: 'Ochre automation problem: ' + wf, text: 'The workflow \"' + wf + '\" failed at step \"' + node + '\".\\n\\nMessage: ' + msg + '\\n\\nOpen n8n to see the execution. Bookings and reminders keep working without n8n; only the agent task above was affected.' } }];"
+      },
+      "id": "0067b010-18a4-b85d-2fc9-ca4bbe367d67",
+      "name": "Compose",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "timeout": 20000
+        },
+        "method": "POST",
+        "url": "https://api.resend.com/emails",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.RESEND_API_KEY }}"
+            },
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ from: $env.OCHRE_ALERT_FROM, to: [$env.OCHRE_ALERT_EMAIL], subject: $json.subject, text: $json.text }) }}"
+      },
+      "id": "098358d9-fea6-0335-5fe6-f7378b38382f",
+      "name": "Email the owner",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Compose",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose": {
+      "main": [
+        [
+          {
+            "node": "Email the owner",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kuala_Lumpur"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

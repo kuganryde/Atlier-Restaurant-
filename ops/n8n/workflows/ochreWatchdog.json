@@ -1,0 +1,448 @@
+{
+  "name": "Ochre · Watchdog",
+  "id": "ochreWatchdog",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "**Watchdog (every 5 minutes).** Checks the public site three times, 45 seconds apart, and emails you if it is really down (not for a blip). Alerts go straight through Resend, not through the app, and are limited to one per hour while the problem lasts. While the site is up it also checks the mail backlog, event delivery, and warns once a day if bookings are not on a persistent disk.",
+        "height": 230,
+        "width": 700
+      },
+      "id": "ccd48f18-572d-493f-fe85-e7a4b93a4e5c",
+      "name": "Note 0",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        240,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "*/5 * * * *"
+            }
+          ]
+        }
+      },
+      "id": "f355defe-e903-4254-0030-c6534cc0b16f",
+      "name": "Every 5 minutes",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "timeout": 10000
+        },
+        "method": "GET",
+        "url": "={{ $env.OCHRE_APP_URL }}/api/health"
+      },
+      "id": "eece4ba1-7694-705a-2ba9-677d44712184",
+      "name": "Check 1",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        520,
+        300
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "amount": 45,
+        "unit": "seconds"
+      },
+      "id": "b5156fcb-4b4a-7d0a-c6cc-368a5fcbdfa3",
+      "name": "Wait 1",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        800,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "timeout": 10000
+        },
+        "method": "GET",
+        "url": "={{ $env.OCHRE_APP_URL }}/api/health"
+      },
+      "id": "270632d8-a3f2-fe3b-f34f-2a49b84381a1",
+      "name": "Check 2",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1080,
+        300
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "amount": 45,
+        "unit": "seconds"
+      },
+      "id": "95e85e39-d9ed-6f2f-eaf1-bffee1b0242c",
+      "name": "Wait 2",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [
+        1360,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "timeout": 10000
+        },
+        "method": "GET",
+        "url": "={{ $env.OCHRE_APP_URL }}/api/health"
+      },
+      "id": "5ccec3be-b141-65b2-fff6-fd8fc3f151ad",
+      "name": "Check 3",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1640,
+        300
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "    const ok = (name) => { const j = $(name).first().json; return j && j.ok === true; };\n    const down = !ok('Check 1') && !ok('Check 2') && !ok('Check 3');\n    const hour = new Date().toISOString().slice(0, 13);\n    return [{ json: { down, subject: 'ALERT: the Atelier Ochre reservation site is not responding', text: 'Three checks over about 90 seconds all failed. Guests cannot book online right now.\\n\\nCheck the service in Render (logs and events). This alert repeats at most once an hour while the problem lasts.', key: 'site-down-' + hour } }];"
+      },
+      "id": "b1476f62-72b5-4dff-6c5b-eb428fc11592",
+      "name": "All three failed?",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1920,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.down }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "fe245945-91b4-dcac-f615-55bccd886d4f",
+      "name": "Down?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "timeout": 20000
+        },
+        "method": "POST",
+        "url": "https://api.resend.com/emails",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.RESEND_API_KEY }}"
+            },
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ from: $env.OCHRE_ALERT_FROM, to: [$env.OCHRE_ALERT_EMAIL], subject: $json.subject, text: $json.text }) }}"
+      },
+      "id": "58421933-bfe3-8c61-f52b-19c8c0f2c2e7",
+      "name": "Email the owner (down)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2480,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "options": {
+          "timeout": 20000
+        },
+        "method": "GET",
+        "url": "={{ $env.OCHRE_APP_URL }}/api/agent/health",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.OCHRE_AGENT_TOKEN }}"
+            }
+          ]
+        }
+      },
+      "id": "54d90c08-5faa-f045-7b9c-041b050f52ac",
+      "name": "App health",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2480,
+        400
+      ],
+      "retryOnFail": false,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "    const h = $input.first().json;\n    const my = new Date(Date.now() + 8 * 3600 * 1000);\n    const day = my.toISOString().slice(0, 10);\n    const hour = my.getUTCHours();\n    const items = [];\n    if (h && h.mailBacklog > 100) items.push({ json: { subject: 'Email backlog is growing', text: h.mailBacklog + ' emails are waiting to be sent. Check the Resend dashboard (domain verification, rate limits, API key).', key: 'mail-backlog-' + my.toISOString().slice(0, 13) } });\n    if (h && h.events && h.events.enabled && h.events.failed > 0 && h.events.backlog > 20) items.push({ json: { subject: 'Events to n8n are backing up', text: h.events.backlog + ' events are waiting; ' + h.events.failed + ' were abandoned. Check that n8n is running and the webhook URL and secret match.', key: 'events-backlog-' + my.toISOString().slice(0, 13) } });\n    if (h && h.persistent === false && hour === 9) items.push({ json: { subject: 'Action needed: bookings are not stored on a persistent disk', text: 'Every restart or deploy of the website erases bookings, notes and agent history. Attach a persistent disk and set DATA_DIR before real guests book.', key: 'not-persistent-' + day } });\n    return items;"
+      },
+      "id": "008c8847-b243-abb7-d386-45106e6342ac",
+      "name": "Health checks",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2760,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "timeout": 20000
+        },
+        "method": "POST",
+        "url": "https://api.resend.com/emails",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.RESEND_API_KEY }}"
+            },
+            {
+              "name": "Idempotency-Key",
+              "value": "={{ $json.key }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ from: $env.OCHRE_ALERT_FROM, to: [$env.OCHRE_ALERT_EMAIL], subject: $json.subject, text: $json.text }) }}"
+      },
+      "id": "952de7aa-992e-b7a4-1d6e-b1c253fbea2a",
+      "name": "Email the owner (health)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3040,
+        400
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {},
+      "id": "ffc250a9-dc58-7af1-79bd-f9eaf59ddfdb",
+      "name": "Run now (manual)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        600
+      ]
+    }
+  ],
+  "connections": {
+    "Run now (manual)": {
+      "main": [
+        [
+          {
+            "node": "Check 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every 5 minutes": {
+      "main": [
+        [
+          {
+            "node": "Check 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check 1": {
+      "main": [
+        [
+          {
+            "node": "Wait 1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 1": {
+      "main": [
+        [
+          {
+            "node": "Check 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check 2": {
+      "main": [
+        [
+          {
+            "node": "Wait 2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 2": {
+      "main": [
+        [
+          {
+            "node": "Check 3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Check 3": {
+      "main": [
+        [
+          {
+            "node": "All three failed?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "All three failed?": {
+      "main": [
+        [
+          {
+            "node": "Down?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Down?": {
+      "main": [
+        [
+          {
+            "node": "Email the owner (down)",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "App health",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "App health": {
+      "main": [
+        [
+          {
+            "node": "Health checks",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Health checks": {
+      "main": [
+        [
+          {
+            "node": "Email the owner (health)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kuala_Lumpur",
+    "errorWorkflow": "ochreError"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}
