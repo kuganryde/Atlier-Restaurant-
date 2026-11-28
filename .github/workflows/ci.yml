@@ -8,11 +8,11 @@ jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         # Same Bun as the Dockerfile (oven/bun tag), so CI tests what the image installs.
         with: { bun-version: 1.4.4 }
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - run: bun install --frozen-lockfile
       - run: bun run lint
@@ -39,7 +39,7 @@ jobs:
       actions: read # upload-sarif reads the workflow run; without it the upload fails on private repos
       security-events: write # upload the SARIF report to the Security tab
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Build production image
         run: docker build --pull -t atelier-ochre:${{ github.sha }} .
       - name: Smoke test (container starts and passes its health check)
