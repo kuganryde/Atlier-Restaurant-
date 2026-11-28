@@ -14,3 +14,9 @@ updates:
     directory: /
     schedule:
       interval: weekly
+  # Base images (node, oven/bun) in the Dockerfile, so OS and runtime security fixes arrive as PRs
+  # and go through the image scan in CI.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly

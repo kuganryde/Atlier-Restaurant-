@@ -1,0 +1,14 @@
+# Keep secrets, local state and host-built artifacts out of the build context and the image.
+.git
+.github
+node_modules
+dist
+build
+coverage
+data
+.env*
+!.env.example
+*.log
+.DS_Store
+docs
+tests
