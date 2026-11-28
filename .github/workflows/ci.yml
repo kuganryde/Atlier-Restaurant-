@@ -10,6 +10,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
+        # Same Bun as the Dockerfile (oven/bun tag), so CI tests what the image installs.
+        with: { bun-version: 1.4.4 }
       - uses: actions/setup-node@v7
         with: { node-version: 22 }
       - run: bun install --frozen-lockfile
@@ -27,3 +29,65 @@ jobs:
       - name: Dependency audit (all, informational)
         run: bun audit
         continue-on-error: true
+
+  # Builds the production image exactly as the host will and scans it, so OS packages, the Node
+  # runtime and the shipped node_modules are all checked, not just bun.lock.
+  image-scan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read # upload-sarif reads the workflow run; without it the upload fails on private repos
+      security-events: write # upload the SARIF report to the Security tab
+    steps:
+      - uses: actions/checkout@v7
+      - name: Build production image
+        run: docker build --pull -t atelier-ochre:${{ github.sha }} .
+      - name: Smoke test (container starts and passes its health check)
+        run: |
+          docker run -d --name smoke atelier-ochre:${{ github.sha }}
+          for i in $(seq 1 30); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' smoke)
+            [ "$status" = healthy ] && exit 0
+            [ "$status" = unhealthy ] && break
+            sleep 3
+          done
+          docker logs smoke; exit 1
+      # Pinned to a commit, not a tag: a moved tag on a security action would run unreviewed code
+      # with this job's permissions. (v0.36.0)
+      - name: Scan image (full report to code scanning)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: atelier-ochre:${{ github.sha }}
+          scanners: vuln,secret
+          format: sarif
+          output: trivy-image.sarif
+          severity: CRITICAL,HIGH,MEDIUM
+      # Gate: a fixable high or critical vulnerability, or any secret baked into the image, fails
+      # the build. Unfixed upstream issues are reported above but do not block, since nothing in
+      # this repo can resolve them.
+      - name: Scan image (blocking at high, fixable only)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25
+        with:
+          image-ref: atelier-ochre:${{ github.sha }}
+          scanners: vuln,secret
+          format: table
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: '1'
+          skip-setup-trivy: true
+      # The steps below run after the gate, even when it fails, so the full report is always kept.
+      # Code scanning needs GitHub Code Security on a private repository (same rule as codeql.yml),
+      # so there the report is kept as a workflow artifact instead of failing the build.
+      - name: Keep scan report (private repository)
+        if: always() && github.event.repository.private && hashFiles('trivy-image.sarif') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: trivy-image-sarif
+          path: trivy-image.sarif
+          retention-days: 30
+      - name: Upload scan to code scanning (public repository)
+        if: always() && !github.event.repository.private && hashFiles('trivy-image.sarif') != ''
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: trivy-image.sarif
+          category: container-image
