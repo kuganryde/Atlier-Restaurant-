@@ -9,6 +9,7 @@ import { recordStrike } from './abuse.ts';
 import { complete, AiUnavailable, estimateCostUsd, newMeter, type Meter, type Msg, type ToolCall, type ToolDef } from './deepseek.ts';
 import * as admin from '../admin.ts';
 import { emit } from '../events.ts';
+import { bookingLinks, type BookingLinks } from '../bookingLinks.ts';
 import { asksForConfirmation, claimsBooked, cleanOutput, cleanText, isAffirmative, markUsed, signPending, verifyPending, looksLikeInjection } from './guardrails.ts';
 
 export { AiUnavailable };
@@ -28,7 +29,7 @@ export interface AgentResult {
   /** Signed blob the client sends back next turn so "yes" can complete the booking. */
   pending?: string | null;
   actions?: { label: string; message: string }[];
-  booking?: { id: string; date: string; seating: string; party: number; experience: string };
+  booking?: { id: string; date: string; seating: string; party: number; experience: string; links?: BookingLinks };
 }
 
 const MAX_STEPS = 5;
@@ -224,7 +225,7 @@ async function runTool(name: string, rawArgs: string, ctx: Ctx): Promise<unknown
       if (!aiBookingsGlobal.hit('*').ok || !aiBookingsPerIp.hit(ctx.ip).ok) return { ok: false, error: 'Too many bookings made through chat. Please use the booking form or email us.' };
       const out = await createReservation({ date: p.date, seating: p.seating, party: p.party, experience: p.experience, name: p.name, email: p.email, phone: p.phone, notes: p.notes, consent: true }, 'ai');
       if (!out.ok) return { ok: false, error: out.message };
-      ctx.booking = { id: out.record.id, date: out.record.date, seating: out.record.seating, party: out.record.party, experience: out.record.experience };
+      ctx.booking = { id: out.record.id, date: out.record.date, seating: out.record.seating, party: out.record.party, experience: out.record.experience, links: bookingLinks(out.record) };
       ctx.pendingOut = null;
       return { ok: true, reference: out.record.id, note: 'A confirmation email is being sent to the guest.' };
     }

@@ -7,6 +7,7 @@ import { acceptOffer, canChange, cancelBooking, changeBooking, declineOffer, rec
 import { esc } from './emailTemplate.ts';
 import { appUrl } from './env.ts';
 import { manageUrl, offerUrl, verifyLink } from './links.ts';
+import { reservationIcs } from './ics.ts';
 
 // Small server-rendered pages for email links. No JavaScript is needed (the site's CSP allows none
 // inline), a GET never changes anything (mail scanners prefetch links), and every action is a POST
@@ -70,6 +71,15 @@ export function registerPages(app: Express, limit: RequestHandler) {
     }
     return { id, t, r };
   };
+
+  // Add to calendar: the file a guest downloads from the confirmation screen or the email.
+  app.get('/booking/calendar.ics', limit, (req, res) => {
+    const id = String(req.query.id ?? '');
+    const r = verifyLink('manage', id, String(req.query.t ?? '')) ? store.getReservation(id) : undefined;
+    if (!r || r.status === 'cancelled') return res.status(404).type('text').send('Not found');
+    res.type('text/calendar; charset=utf-8').setHeader('Content-Disposition', `attachment; filename="atelier-ochre-${r.id}.ics"`);
+    res.send(reservationIcs(r, manageUrl(r.id)));
+  });
 
   app.get('/booking', limit, (req, res) => {
     const x = lookup(req, res, 'query');

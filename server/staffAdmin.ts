@@ -110,7 +110,7 @@ ${rev ? `<div class="tiles">${tile(myr(rev.bookedMyr), 'Estimated revenue booked
 ${cur.covers.unmarked ? `<div class="warn-banner">${cur.covers.unmarked} covers on past nights have no arrived / no-show mark. Mark them in the Service view so the no-show rate is accurate.</div>` : ''}`;
 
     const charts = `<div class="cols">
-<div class="card"><h3>Seats sold per open night</h3><p class="hint">Filled bar: guests booked. Track behind it: seats on sale that night.</p>${dailyChart(cur.daily)}</div>
+<div class="card wide"><h3>Seats sold per open night</h3><p class="hint">Filled bar: guests booked. Track behind it: seats on sale that night.</p>${dailyChart(cur.daily)}</div>
 <div class="card"><h3>Seats filled by weekday</h3><p class="hint">Covers booked as a share of seats on sale.</p>${bars(cur.byWeekday.map((d) => ({ label: d.day, value: d.seats ? d.covers / d.seats : 0, display: `${pct(d.seats ? d.covers / d.seats : 0)} · ${d.covers}/${d.seats}` })), 1)}</div>
 <div class="card"><h3>Seats filled by seating</h3>${bars(cur.bySeating.map((d) => ({ label: `${d.seating} ${VENUE.timeZoneLabel}`, value: d.seats ? d.covers / d.seats : 0, display: `${pct(d.seats ? d.covers / d.seats : 0)} · ${d.covers}/${d.seats}` })), 1)}</div>
 <div class="card"><h3>How bookings arrive</h3><p class="hint">Website form, concierge chat, staff, or waitlist offers.</p>${bars(Object.entries(cur.bookings.bySource).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ label: { form: 'Website form', ai: 'Concierge chat', staff: 'Entered by staff', waitlist: 'Waitlist offer', unknown: 'Earlier bookings' }[k] ?? k, value: v, display: String(v) })))}</div></div>

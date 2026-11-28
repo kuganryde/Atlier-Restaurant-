@@ -10,6 +10,7 @@ import {
 import * as store from './store.ts';
 import { VENUE } from '../src/shared/venue.ts';
 import { emit } from './events.ts';
+import { bookingLinks } from './bookingLinks.ts';
 import { appUrl } from './env.ts';
 import { createReservation } from './bookingService.ts';
 import { joinWaitlist } from './bookingActions.ts';
@@ -131,7 +132,7 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
       return res.status(201).json({ id: 'AO-00000000' });
     }
     const out = await createReservation(req.body, 'form');
-    if (out.ok) return res.status(201).json({ id: out.record.id });
+    if (out.ok) return res.status(201).json({ id: out.record.id, links: bookingLinks(out.record) });
     if (out.status === 503) res.setHeader('Retry-After', '5');
     res.status(out.status).json({ error: out.message, ...(out.fields ? { fields: out.fields } : {}) });
   });

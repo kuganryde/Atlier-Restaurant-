@@ -48,14 +48,14 @@ details{margin:0 0 10px}summary{cursor:pointer;color:#e3c9a0}
 .card{border:1px solid #3a332b;background:#171513;padding:14px 16px}.card h3{font-size:17px;margin:0 0 4px}.card p.hint{margin:0 0 10px}
 .delta{font:600 11px Arial;letter-spacing:.06em;color:#a39b8e}.delta.up{color:#b7d9a8}.delta.down{color:#f0a58a}
 .bars{list-style:none;margin:0;padding:0;display:grid;gap:7px}
-.bars li{display:grid;grid-template-columns:minmax(70px,120px) 1fr auto;gap:10px;align-items:center}
+.bars li{display:grid;grid-template-columns:minmax(70px,170px) 1fr auto;gap:10px;align-items:center}
 .bars .t{font-size:12px;color:#d8d1c5;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bars .track{height:10px;border-radius:5px;background:#26211c;overflow:hidden}
 .bars .fill{display:block;height:100%;background:#d9954a;border-radius:0 5px 5px 0}
 .bars .v{font-size:12px;color:#f3efe6;min-width:56px;text-align:right}
 .daily{width:100%;height:150px;display:block}.daily .cap{fill:#26211c}.daily .sold{fill:#d9954a}.daily g:hover .sold{fill:#e8a95f}.daily g:hover .cap{fill:#3a3027}
 .daily text{fill:#a39b8e;font:10px Arial}.daily line{stroke:#2a2520;stroke-width:1}
-.scroll-x{overflow-x:auto}
+.scroll-x{overflow-x:auto}.card.wide{grid-column:1/-1}
 .agent{display:grid;gap:8px}.agent .top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
 .meter{height:6px;border-radius:3px;background:#26211c;overflow:hidden}.meter span{display:block;height:100%;background:#d9954a}.meter.hot span{background:#c9692a}
 .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:13px}.kv dt{color:#a39b8e}.kv dd{margin:0;color:#f3efe6}
@@ -143,7 +143,7 @@ export function dailyChart(days: { date: string; covers: number; seats: number }
     const x = 6 + i * 14;
     const hSeats = Math.max(2, (d.seats / top) * (base - 8));
     const hSold = d.covers ? Math.max(2, (Math.min(d.covers, d.seats || d.covers) / top) * (base - 8)) : 0;
-    const label = i % Math.ceil(days.length / 12) === 0 ? `<text x="${x + bw / 2}" y="${H - 5}" text-anchor="middle">${esc(d.date.slice(5))}</text>` : '';
+    const label = i % Math.ceil(days.length / 12) === 0 ? `<text x="${i === 0 ? x : x + bw / 2}" y="${H - 5}" text-anchor="${i === 0 ? 'start' : 'middle'}">${esc(d.date.slice(5))}</text>` : '';
     return `<g><title>${esc(d.date)}: ${d.covers} of ${d.seats} seats</title><rect class="cap" x="${x}" y="${base - hSeats}" width="${bw}" height="${hSeats}" rx="2"/><rect class="sold" x="${x}" y="${base - hSold}" width="${bw}" height="${hSold}" rx="2"/><rect x="${x - 3}" y="0" width="${bw + 6}" height="${base}" fill="transparent"/>${label}</g>`;
   };
   return `<div class="scroll-x"><svg class="daily" role="img" aria-label="Seats sold per open night" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMinYMid meet" style="min-width:${Math.min(W, 900)}px"><line x1="0" y1="${base}" x2="${W}" y2="${base}"/>${days.map(bar).join('')}</svg></div>`;
