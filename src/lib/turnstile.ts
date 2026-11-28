@@ -56,7 +56,14 @@ export async function humanToken(): Promise<string | undefined> {
         sitekey: key,
         appearance: 'interaction-only',
         callback: (t: string) => { window.clearTimeout(timer); done(); resolve(t); },
-        'error-callback': () => { window.clearTimeout(timer); done(); reject(new Error('The human check failed. Please try again.')); },
+        // The code (for example 110200 = this hostname is not listed on the widget) is shown and logged so
+        // the site owner can tell a mis-set widget from a visitor problem. https://developers.cloudflare.com/turnstile/troubleshooting/client-side-errors/error-codes/
+        'error-callback': (code?: string | number) => {
+          window.clearTimeout(timer);
+          done();
+          console.warn('[turnstile] widget error', code);
+          reject(new Error(`The human check failed${code ? ` (code ${code})` : ''}. Please try again.`));
+        },
         'timeout-callback': () => { window.clearTimeout(timer); done(); reject(new Error('The human check expired. Please try again.')); },
       });
     } catch {
