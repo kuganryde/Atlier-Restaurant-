@@ -61,7 +61,7 @@ export function Hero() {
             Explore the Menu
           </a>
         </div>
-        <p data-hero="meta" className="mt-16 text-xs uppercase tracking-[.2em] text-faint">
+        <p data-hero="meta" className="tabular-nums mt-16 text-xs uppercase tracking-[.2em] text-faint">
           Dinner 17:30 – 23:30 &nbsp;·&nbsp; 14 seats at the counter
         </p>
       </div>

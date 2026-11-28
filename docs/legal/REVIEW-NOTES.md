@@ -17,4 +17,4 @@
 5. Newsletter: is the opt-in wording and one-click unsubscribe compliant with the PDPA's direct-marketing rules?
 
 ## Facts the pages state (verify they stay true)
-No analytics or advertising cookies; Google Fonts are loaded from Google; no card payments are taken; DeepSeek processes concierge chats only; the booking form does not use DeepSeek.
+No analytics or advertising cookies; typefaces are self-hosted (no request to Google Fonts); no card payments are taken; DeepSeek processes concierge chats only; the booking form does not use DeepSeek.
