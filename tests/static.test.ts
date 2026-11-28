@@ -45,6 +45,22 @@ test('unknown API routes still return a JSON 404, not the page', async () => {
   assert.deepEqual(await r.json(), { error: 'Not found.' });
 });
 
+test('the page fallback is rate-limited per client', async () => {
+  const limited = createApp({ isProd: true });
+  registerStatic(limited, dist, { pagesPerMinute: 2 });
+  const srv = limited.listen(0);
+  try {
+    const url = `http://127.0.0.1:${(srv.address() as AddressInfo).port}/menu`;
+    assert.equal((await fetch(url)).status, 200);
+    assert.equal((await fetch(url)).status, 200);
+    const blocked = await fetch(url);
+    assert.equal(blocked.status, 429);
+    assert.ok(blocked.headers.get('retry-after'));
+  } finally {
+    srv.close();
+  }
+});
+
 test('missing dist/ fails loudly at startup', () => {
   assert.throws(() => registerStatic(createApp(), path.join(dist, 'missing')), /dist\/ not found/);
 });
