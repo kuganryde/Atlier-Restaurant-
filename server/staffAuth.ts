@@ -26,21 +26,31 @@ export const hasSeparateAdmin = () => !!pw('ADMIN_PASSWORD') && !!pw('STAFF_PASS
 const key = () =>
   Buffer.from(crypto.hkdfSync('sha256', `${pw('STAFF_PASSWORD')}|${pw('ADMIN_PASSWORD')}`, process.env.UNSUBSCRIBE_SECRET ?? '', 'atelier-ochre staff-session v2', 32));
 const mac = (data: string) => crypto.createHmac('sha256', key()).update(data).digest('hex');
-// Fixed-length digests for a constant-time password compare. Keyed with a random per-process secret: this
-// is a comparison, not stored password hashing (passwords live only in env), so a slow KDF adds nothing.
-const CMP_KEY = crypto.randomBytes(32);
-const sha = (s: string) => crypto.createHmac('sha256', CMP_KEY).update(s).digest();
+// Fixed-length digests for a constant-time password compare, via scrypt with a random per-process salt.
+// Passwords are never stored (they live only in env), but a memory-hard KDF also makes each sign-in attempt
+// cost real CPU, on top of the per-IP and global login limits. The env side is computed once per value.
+const CMP_SALT = crypto.randomBytes(16);
+const kdf = (s: string) => crypto.scryptSync(s, CMP_SALT, 32);
+const envDigests = new Map<string, Buffer>();
+const envDigest = (p: string) => {
+  let d = envDigests.get(p);
+  if (!d) {
+    if (envDigests.size > 8) envDigests.clear(); // passwords rotate rarely; never grow without bound
+    envDigests.set(p, (d = kdf(p)));
+  }
+  return d;
+};
 const same = (a: Buffer, b: Buffer) => a.length === b.length && crypto.timingSafeEqual(a, b);
 
 /** Constant-time check (both sides hashed, so length cannot leak). Returns the role the password grants, if any. */
 export function loginRole(given: unknown): Role | null {
   if (typeof given !== 'string' || given.length > 200) return null;
-  const g = sha(given);
+  const g = kdf(given);
   const admin = pw('ADMIN_PASSWORD');
   const staff = pw('STAFF_PASSWORD');
   // Both comparisons always run, so timing does not reveal which password was close.
-  const isAdmin = !!admin && same(g, sha(admin));
-  const isStaff = !!staff && same(g, sha(staff));
+  const isAdmin = !!admin && same(g, envDigest(admin));
+  const isStaff = !!staff && same(g, envDigest(staff));
   if (isAdmin) return 'admin';
   if (isStaff) return admin ? 'staff' : 'admin';
   return null;
