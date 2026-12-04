@@ -1,0 +1,51 @@
+{
+	email {$ACME_EMAIL}
+}
+
+{$N8N_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+
+	# OPTIONAL: lock the n8n editor to your own address. The website now reaches n8n over the private Docker
+	# network, so /webhook/* only needs to stay public if you use n8n webhooks for something else.
+	# Uncomment and put your own IP (find it by searching "what is my ip"):
+	#
+	# @editor {
+	# 	not path /webhook/* /healthz
+	# 	not remote_ip 203.0.113.10
+	# }
+	# respond @editor 403
+
+	reverse_proxy n8n:5678
+}
+
+# The booking API, staff dashboard and the guest pages linked from emails (change, cancel, waitlist, unsubscribe).
+# The public website is on Vercel and calls this host from the browser.
+{$API_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	# The agent API and the backup export are for n8n only, which reaches them over the private network.
+	# Nothing on the internet has a reason to call them, so they do not exist from outside.
+	@internal path /api/agent/*
+	respond @internal 404
+
+	request_body {
+		max_size 64KB
+	}
+
+	reverse_proxy app:3000 {
+		# Make sure a visitor cannot choose their own address: Caddy sets it from the real connection.
+		header_up X-Forwarded-For {remote_host}
+	}
+}

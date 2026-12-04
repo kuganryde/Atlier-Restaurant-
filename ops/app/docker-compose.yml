@@ -1,0 +1,46 @@
+# The Atelier Ochre app (booking API, staff dashboard, guest pages) for a VPS that ALREADY runs n8n behind its
+# own reverse proxy. It does not start a proxy or n8n; it joins the Docker network they already share.
+# Runbook: ops/app/README.md
+name: ochre-app
+
+services:
+  app:
+    # Built from this repository (the Dockerfile at the root). Update: git pull && docker compose up -d --build
+    build:
+      context: ../..
+    container_name: ochre-app
+    restart: unless-stopped
+    env_file:
+      - ./app.env
+    environment:
+      NODE_ENV: production
+      PORT: "3000"
+      DATA_DIR: /app/data
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1} # proxies between the internet and the app: 1 = your reverse proxy only
+      APP_URL: https://${API_DOMAIN:?set API_DOMAIN in .env}
+      SITE_URL: ${SITE_URL:?set SITE_URL in .env}
+      # app and n8n talk over the shared private network, never over the internet
+      N8N_WEBHOOK_URL: http://${N8N_CONTAINER:?set N8N_CONTAINER in .env}:5678/webhook/${OCHRE_WEBHOOK_PATH:-ochre-events}
+      N8N_WEBHOOK_SECRET: ${OCHRE_WEBHOOK_SECRET:?set OCHRE_WEBHOOK_SECRET in .env}
+      AGENT_API_TOKEN: ${OCHRE_AGENT_TOKEN:?set OCHRE_AGENT_TOKEN in .env}
+      AGENT_EXPORT_TOKEN: ${OCHRE_EXPORT_TOKEN:?set OCHRE_EXPORT_TOKEN in .env}
+    volumes:
+      - app_data:/app/data # reservations, waitlist, newsletter, enquiries: the system of record
+    networks:
+      - shared
+    # No ports are published: only the reverse proxy and n8n can reach the app, over the shared network.
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+
+networks:
+  shared:
+    # The network your reverse proxy and n8n are both on (find it with: docker inspect <n8n container>).
+    name: ${SHARED_NETWORK:?set SHARED_NETWORK in .env}
+    external: true
+
+volumes:
+  app_data:

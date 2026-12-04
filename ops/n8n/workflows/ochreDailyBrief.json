@@ -1,0 +1,628 @@
+{
+  "name": "Ochre · Daily service brief",
+  "id": "ochreDailyBrief",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "**Daily service brief (09:30 Malaysia time).** Reads tonight's bookings from the app and emails the kitchen and floor a short written briefing: dietary risks and VIPs first. One small AI call per day, and none on quiet days. If AI is off or over its monthly cap, the plain factual list is sent instead.",
+        "height": 230,
+        "width": 640
+      },
+      "id": "481554d7-4211-e032-9b82-c15c02ef94b0",
+      "name": "Note 0",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        240,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "30 9 * * *"
+            }
+          ]
+        }
+      },
+      "id": "f7731891-558a-585f-8503-4d05d2a76344",
+      "name": "Every morning",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        240,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "a0",
+              "name": "priceIn",
+              "value": "={{ Number($env.DEEPSEEK_PRICE_IN || 0.28) }}",
+              "type": "number"
+            },
+            {
+              "id": "a1",
+              "name": "priceOut",
+              "value": "={{ Number($env.DEEPSEEK_PRICE_OUT || 1.1) }}",
+              "type": "number"
+            },
+            {
+              "id": "a2",
+              "name": "model",
+              "value": "={{ $env.DEEPSEEK_MODEL || 'deepseek-chat' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      },
+      "id": "41d708f6-ac7b-ae10-2ed4-59bc9916eada",
+      "name": "Config",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        520,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "timeout": 20000
+        },
+        "method": "GET",
+        "url": "={{ $env.OCHRE_APP_URL }}/api/agent/settings",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.OCHRE_AGENT_TOKEN }}"
+            }
+          ]
+        }
+      },
+      "id": "a8eb156d-56e8-ebaa-1e73-cb75a8f9ec3c",
+      "name": "Agent settings",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        800,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.agents.reporting.enabled }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "ff414de1-3cfa-3e0d-3f0a-c6b67069f717",
+      "name": "Reporting agent on?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1080,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "timeout": 20000
+        },
+        "method": "GET",
+        "url": "={{ $env.OCHRE_APP_URL }}/api/agent/overview",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.OCHRE_AGENT_TOKEN }}"
+            }
+          ]
+        }
+      },
+      "id": "b351c94a-c1bd-8499-40ef-0459e4183fb6",
+      "name": "Read tonight",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        1360,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "jsCode": "    const o = $input.first().json;\n    const settings = $('Agent settings').first().json;\n    const bookings = o.seatings.flatMap((s) => s.bookings.map((b) => ({ ...b, seating: s.seating })));\n    const covers = bookings.reduce((n, b) => n + b.party, 0);\n    const dietary = bookings.filter((b) => (b.flags || []).includes('dietary')).map((b) => b.name + ' (' + b.party + ', ' + b.seating + '): ' + b.notes);\n    const vips = bookings.filter((b) => (b.flags || []).includes('vip')).map((b) => b.name + ' (' + b.party + ', ' + b.seating + ')' + (b.staffNote ? ' - ' + b.staffNote : ''));\n    const large = bookings.filter((b) => b.party >= 6).map((b) => b.name + ' party of ' + b.party + ' at ' + b.seating);\n    const unconfirmed = bookings.filter((b) => !b.reconfirmed).length;\n    const lines = o.seatings.map((s) => s.seating + ': ' + s.bookings.reduce((n, b) => n + b.party, 0) + ' of ' + s.cap + ' seats');\n    const facts = { date: o.label, covers, bookings: bookings.length, seatings: lines, dietary, vips, largeParties: large, unconfirmed, waitlist: o.waitlist.length, cancelledToday: o.cancelledToday };\n    const list = lines.join('\\n') + (dietary.length ? '\\n\\nDietary notes:\\n- ' + dietary.join('\\n- ') : '') + (vips.length ? '\\n\\nVIPs:\\n- ' + vips.join('\\n- ') : '') + (large.length ? '\\n\\nLarge parties:\\n- ' + large.join('\\n- ') : '') + '\\n\\n' + unconfirmed + ' booking(s) not yet reconfirmed; ' + o.waitlist.length + ' on the waitlist.';\n    return [{ json: { date: o.date, label: o.label, covers, hasBookings: bookings.length > 0, mayUseAi: settings.agents.reporting.mayRun, facts, list } }];"
+      },
+      "id": "ef23a676-0136-c2cb-ceb9-a9afe6f04567",
+      "name": "Summarise",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1640,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.hasBookings }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "929cc377-396f-d7fa-fb7f-5b07e08b73ef",
+      "name": "Any bookings?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1920,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.mayUseAi }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "77085815-b61b-67ec-6939-5b78510350f5",
+      "name": "AI allowed?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2200,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "const SYSTEM = \"You write a short service briefing for the head chef and floor manager of a fine-dining Indian restaurant. Use ONLY the facts provided. 4 to 7 short lines, plain text, no markdown, no greeting. Put allergy and dietary risks first, then VIPs, then anything unusual (large parties, many unconfirmed bookings, waitlist). If nothing is unusual, say the night looks straightforward. Never invent names, numbers or dishes.\";\n    const cfg = $('Config').first().json;\n    const s = $('Summarise').first().json;\n    return [{ json: { request: { model: cfg.model, temperature: 0.2, max_tokens: 300, messages: [{ role: 'system', content: SYSTEM }, { role: 'user', content: JSON.stringify(s.facts) }] } } }];"
+      },
+      "id": "cff49d8e-9791-fb80-74b6-720461512314",
+      "name": "Build request",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2480,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "timeout": 45000
+        },
+        "method": "POST",
+        "url": "={{ ($env.DEEPSEEK_BASE_URL || 'https://api.deepseek.com') + '/chat/completions' }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.DEEPSEEK_API_KEY }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.request) }}"
+      },
+      "id": "e7214d6a-e77e-4091-07f6-dab3a68afcd5",
+      "name": "DeepSeek writes the brief",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        2760,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 2,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "function usageOf(resp, cfg) {\n  const u = (resp && resp.usage) || {};\n  const tin = u.prompt_tokens || 0, tout = u.completion_tokens || 0;\n  return { tokensIn: tin, tokensOut: tout, costUsd: Number(((tin * cfg.priceIn + tout * cfg.priceOut) / 1e6).toFixed(6)) };\n}\nconst textOf = (resp) => (resp && resp.choices && resp.choices[0] && resp.choices[0].message && resp.choices[0].message.content || '').trim();\n    const cfg = $('Config').first().json;\n    const s = $('Summarise').first().json;\n    const resp = $input.first().json;\n    const u = usageOf(resp, cfg);\n    const intro = textOf(resp).slice(0, 1200);\n    const text = (intro ? intro + '\\n\\n' : '') + s.list;\n    return [{ json: { subject: 'Service brief · ' + s.label + ' · ' + s.covers + ' covers', text, key: 'brief-ai-' + s.date, tokensIn: u.tokensIn, tokensOut: u.tokensOut, costUsd: u.costUsd, status: intro ? 'ok' : 'error', summary: intro ? 'Brief written for ' + s.label : 'AI unavailable, sent the factual list for ' + s.label } }];"
+      },
+      "id": "cfbb78c1-4ca8-53b9-4b26-bd23d3a42170",
+      "name": "Compose (AI)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3040,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "    const s = $('Summarise').first().json;\n    return [{ json: { subject: 'Service brief · ' + s.label + ' · ' + s.covers + ' covers', text: s.list, key: 'brief-ai-' + s.date, tokensIn: 0, tokensOut: 0, costUsd: 0, status: 'ok', summary: 'Plain brief sent for ' + s.label + ' (AI off or over its monthly cap)' } }];"
+      },
+      "id": "00287199-ef57-1328-8ddb-158d816c1f33",
+      "name": "Compose (plain)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2480,
+        400
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "timeout": 20000
+        },
+        "method": "POST",
+        "url": "={{ $env.OCHRE_APP_URL }}/api/agent/notify",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.OCHRE_AGENT_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "id": "f8256c0d-7ae7-6d2c-a266-fe2eedb24a12",
+      "name": "Send the brief",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3320,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "    let j;\n    try { j = $('Compose (AI)').first().json; } catch (e) { j = $('Compose (plain)').first().json; } // whichever branch ran\n    return [{ json: { agent: 'reporting', status: j.status, summary: j.summary, tokensIn: j.tokensIn, tokensOut: j.tokensOut, costUsd: j.costUsd, durationMs: 0 } }];"
+      },
+      "id": "92ba617b-03d2-5e0c-218b-1ebca9b0a899",
+      "name": "Run record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        3600,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "jsCode": "    const s = $('Summarise').first().json;\n    return [{ json: { agent: 'reporting', status: 'skipped', summary: 'No bookings for ' + s.label + ', no brief needed', tokensIn: 0, tokensOut: 0, costUsd: 0, durationMs: 0 } }];"
+      },
+      "id": "fbd009e2-acc7-b0c9-3b29-97d20ff26860",
+      "name": "Run record (quiet day)",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2200,
+        500
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "timeout": 20000
+        },
+        "method": "POST",
+        "url": "={{ $env.OCHRE_APP_URL }}/api/agent/runs",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.OCHRE_AGENT_TOKEN }}"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}"
+      },
+      "id": "720d9df2-9ef9-f9d9-3bc0-e41374f4cc19",
+      "name": "Log run",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        3880,
+        300
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {},
+      "id": "47e99a98-c816-ec63-eb34-d7c8bdca11ef",
+      "name": "Run now (manual)",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        600
+      ]
+    }
+  ],
+  "connections": {
+    "Run now (manual)": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Every morning": {
+      "main": [
+        [
+          {
+            "node": "Config",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Config": {
+      "main": [
+        [
+          {
+            "node": "Agent settings",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agent settings": {
+      "main": [
+        [
+          {
+            "node": "Reporting agent on?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Reporting agent on?": {
+      "main": [
+        [
+          {
+            "node": "Read tonight",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read tonight": {
+      "main": [
+        [
+          {
+            "node": "Summarise",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Summarise": {
+      "main": [
+        [
+          {
+            "node": "Any bookings?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Any bookings?": {
+      "main": [
+        [
+          {
+            "node": "AI allowed?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Run record (quiet day)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI allowed?": {
+      "main": [
+        [
+          {
+            "node": "Build request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Compose (plain)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build request": {
+      "main": [
+        [
+          {
+            "node": "DeepSeek writes the brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "DeepSeek writes the brief": {
+      "main": [
+        [
+          {
+            "node": "Compose (AI)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose (AI)": {
+      "main": [
+        [
+          {
+            "node": "Send the brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Compose (plain)": {
+      "main": [
+        [
+          {
+            "node": "Send the brief",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Send the brief": {
+      "main": [
+        [
+          {
+            "node": "Run record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run record": {
+      "main": [
+        [
+          {
+            "node": "Log run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Run record (quiet day)": {
+      "main": [
+        [
+          {
+            "node": "Log run",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Asia/Kuala_Lumpur",
+    "errorWorkflow": "ochreError"
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "tags": []
+}

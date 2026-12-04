@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Calendar, CheckCircle2, Clock, MessageSquare, Send, Users, X } from 'lucide-react';
 import { api, ApiError } from '../lib/api.ts';
 import { humanToken } from '../lib/turnstile.ts';
+import { BookingActions, type BookingLinks } from './BookingActions.tsx';
 import { formatDate } from '../shared/booking.ts';
 
 interface Msg {
@@ -14,7 +15,7 @@ interface Booking {
   seating: string;
   party: number;
   experience: string;
-  manageUrl?: string;
+  links?: BookingLinks;
 }
 interface AvailabilityCard {
   date: string;
@@ -151,7 +152,7 @@ export function Concierge() {
             <div className="flex items-center justify-between">
               <div>
                 <h2 className="font-display text-xl leading-none text-ivory">Atelier Concierge</h2>
-                <p className="mt-1 text-[11px] text-faint">Sovereign AI Maitre d&apos; · <a href="/privacy" target="_blank" rel="noopener" className="underline">Privacy</a></p>
+                <p className="mt-1 text-[11px] text-faint">AI assistant. Messages are processed by a third-party AI service. Please do not share payment or sensitive details. <a href="/privacy" target="_blank" rel="noopener" className="underline">Privacy</a></p>
               </div>
               <button type="button" onClick={() => setOpen(false)} aria-label="Close chat" className="flex size-11 flex-none items-center justify-center text-muted hover:text-ivory"><X size={18} /></button>
             </div>
@@ -213,12 +214,8 @@ export function Concierge() {
                 <p className="mt-2 text-body">Reference <strong className="tracking-wider text-ochre-hi">{booking.id}</strong></p>
                 <p className="text-muted">{formatDate(booking.date)} at {booking.seating} · {booking.party} {booking.party === 1 ? 'guest' : 'guests'}</p>
                 <p className="text-muted">{booking.experience}</p>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-2.5 text-xs">
-                  <span className="text-faint">Confirmation email dispatched</span>
-                  {booking.manageUrl && (
-                    <a href={booking.manageUrl} target="_blank" rel="noopener" className="font-semibold uppercase tracking-[.12em] text-ochre-hi underline">Manage booking</a>
-                  )}
-                </div>
+                <BookingActions links={booking.links} compact />
+                <p className="mt-2 text-xs text-faint">A confirmation email is on its way.</p>
               </div>
             )}
 

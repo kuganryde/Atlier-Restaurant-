@@ -4,10 +4,13 @@ export class ApiError extends Error {
   }
 }
 
+/** Empty when the API is served from this site; the API's origin when the site is hosted separately (Vercel + VPS). */
+export const API_BASE = ((import.meta.env.VITE_API_BASE as string | undefined) ?? '').replace(/\/$/, '');
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(url, { ...init, headers: { 'Content-Type': 'application/json', ...init?.headers } });
+    res = await fetch(API_BASE + url, { ...init, headers: { 'Content-Type': 'application/json', ...init?.headers } });
   } catch {
     throw new ApiError('Network error. Please check your connection and try again.', 0);
   }

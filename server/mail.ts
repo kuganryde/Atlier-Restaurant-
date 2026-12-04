@@ -3,7 +3,7 @@ import { formatDate, slotStartMs, type WaitlistEntry } from '../src/shared/booki
 import { googleCalendarUrl, reservationIcs } from './ics.ts';
 import { manageUrl, offerUrl } from './links.ts';
 import { VENUE, addressLine } from '../src/shared/venue.ts';
-import { appUrl } from './env.ts';
+import { appUrl, siteUrl } from './env.ts';
 import { button, detailCard, esc, layout, p } from './emailTemplate.ts';
 
 export { esc };
@@ -249,7 +249,7 @@ export function newsletterMail(email: string, unsubscribeUrl: string): Mail {
       body:
         p('Thank you for joining us. You will be among the first to hear of new cellar allocations, rare pours and the seasonal menu as it changes.') +
         p('Expect letters only when there is something worth saying.') +
-        button(`${appUrl()}/#menu`, 'Explore the menu'),
+        button(`${siteUrl()}/#menu`, 'Explore the menu'),
       footerNote: `You are receiving this because you subscribed on our website. <a href="${esc(unsubscribeUrl)}" style="color:#e3a867">Unsubscribe</a> at any time.`,
     }),
   };
@@ -317,6 +317,61 @@ export function staffNote(subject: string, lines: string[], key: string): Mail {
   return { to: teamTo(), idempotencyKey: key, subject, text: lines.join('\n'), html: layout({ title: subject, preheader: lines[0] ?? subject, eyebrow: 'Staff note', heading: subject, body: lines.map((l) => p(esc(l))).join('') }) };
 }
 
+/** An agent's report to the team. The text is escaped: an agent can never inject markup into our emails. */
+export function staffReportMail(subject: string, text: string, key?: string): Mail {
+  const paras = text.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
+  return {
+    to: teamTo(),
+    idempotencyKey: key,
+    subject,
+    text,
+    html: layout({
+      title: subject,
+      preheader: (paras[0] ?? subject).slice(0, 120),
+      eyebrow: 'Staff report',
+      heading: subject,
+      body: paras.map((b) => p(esc(b).replace(/\n/g, '<br>'))).join('') + button(`${appUrl()}/staff`, 'Open the dashboard'),
+    }),
+  };
+}
+
+/** After a guest has dined (marked arrived by staff). Sent once; the review link is optional. */
+export function thankYouMail(r: ReservationRecord, reviewUrl?: string): Mail {
+  return simple({
+    to: r.email,
+    key: `thanks-${r.id}`,
+    subject: 'Thank you for dining with us',
+    eyebrow: 'With thanks',
+    heading: 'It was a pleasure',
+    preheader: 'Thank you for joining us at the hearth.',
+    lines: [
+      `Dear ${firstName(r.name)},`,
+      'Thank you for joining us at the hearth. We hope the evening was everything you wanted from it, and we would be glad to host you again.',
+      ...(reviewUrl ? ['If you enjoyed it, a few words from you help other guests find us.'] : []),
+    ],
+    cta: reviewUrl ? [reviewUrl, 'Share your experience'] : [`${siteUrl()}/#reserve`, 'Book another evening'],
+  });
+}
+
+/** A reply drafted by the enquiries agent, sent only after a person approves it in the dashboard. */
+export function inquiryReplyMail(i: { name: string; email: string }, subject: string, body: string, key: string): Mail {
+  const paras = body.split(/\n{2,}/).map((b) => b.trim()).filter(Boolean);
+  return {
+    to: i.email,
+    replyTo: teamTo(),
+    idempotencyKey: key,
+    subject,
+    text: body,
+    html: layout({
+      title: subject,
+      preheader: (paras[0] ?? subject).slice(0, 120),
+      eyebrow: 'Atelier Ochre',
+      heading: subject,
+      body: paras.map((b) => p(esc(b).replace(/\n/g, '<br>'))).join(''),
+    }),
+  };
+}
+
 export function cancelledMails(r: ReservationRecord, by: 'guest' | 'system' | 'staff'): Mail[] {
   const why = by === 'system' ? 'It was released because it was not reconfirmed in time.' : 'Your cancellation is confirmed.';
   return [
@@ -329,7 +384,7 @@ export function cancelledMails(r: ReservationRecord, by: 'guest' | 'system' | 's
       preheader: `${slotText(r)}. ${why}`,
       lines: [`Dear ${firstName(r.name)},`, why, 'We would love to host you another evening.'],
       rows: rowsFor(r),
-      cta: [`${appUrl()}/#reserve`, 'Book another evening'],
+      cta: [`${siteUrl()}/#reserve`, 'Book another evening'],
     }),
     staffNote(`Cancelled ${r.id} (${by})`, [`${r.name} <${r.email}>`, `${slotText(r)}, ${partyText(r.party)}`, `Cancelled by: ${by}. Seats are back on sale.`], `cancel-staff-${r.id}`),
   ];
@@ -398,7 +453,7 @@ export function releasedMails(r: ReservationRecord): Mail[] {
       preheader: 'We did not receive a reconfirmation in time.',
       lines: [`Dear ${firstName(r.name)},`, 'We did not receive your reconfirmation, so your seat has been offered to another guest. If you still wish to dine with us, we would be glad to find you another evening.'],
       rows: rowsFor(r),
-      cta: [`${appUrl()}/#reserve`, 'Book again'],
+      cta: [`${siteUrl()}/#reserve`, 'Book again'],
     }),
   ];
 }
@@ -461,6 +516,6 @@ export function waitlistOfferExpiredMail(e: WaitlistEntry): Mail {
     heading: 'The offer has lapsed',
     preheader: 'The seat was offered to the next guest.',
     lines: [`Dear ${firstName(e.name)},`, 'We did not hear back in time, so the seats were offered to the next guest on the list. You are welcome to join the waitlist again or choose another evening.'],
-    cta: [`${appUrl()}/#reserve`, 'Choose another evening'],
+    cta: [`${siteUrl()}/#reserve`, 'Choose another evening'],
   });
 }

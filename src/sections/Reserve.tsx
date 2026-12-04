@@ -4,6 +4,7 @@ import { Embers } from '../components/Embers.tsx';
 import { Dialog, Field, fieldCls } from '../components/Dialog.tsx';
 import { api, ApiError } from '../lib/api.ts';
 import { humanToken } from '../lib/turnstile.ts';
+import { BookingActions, NextSteps, type BookingLinks } from '../components/BookingActions.tsx';
 import {
   EXPERIENCES,
   PARTY_SIZES,
@@ -108,6 +109,7 @@ function ReservationDialog({ open, onClose, date, party, experience }: { open: b
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState('');
   const [ref, setRef] = useState('');
+  const [links, setLinks] = useState<BookingLinks | undefined>();
   const [waitPos, setWaitPos] = useState(0);
   const [anySeating, setAnySeating] = useState(true);
 
@@ -141,12 +143,12 @@ function ReservationDialog({ open, onClose, date, party, experience }: { open: b
         setRef(w.id); setWaitPos(w.position); setStatus('done');
         return;
       }
-      const res = await api.post<{ id: string }>('/api/reservations', {
+      const res = await api.post<{ id: string; links?: BookingLinks }>('/api/reservations', {
         date, seating, party, experience,
         name: f.get('name'), email: f.get('email'), phone: f.get('phone'), notes: f.get('notes'),
         consent: f.get('consent') === 'on', website: f.get('website'), turnstileToken,
       });
-      setRef(res.id); setStatus('done');
+      setRef(res.id); setLinks(res.links); setStatus('done');
     } catch (err) {
       const ae = err as ApiError;
       setErrors(((ae as ApiError).fields ?? {}) as FieldErrors);
@@ -169,14 +171,15 @@ function ReservationDialog({ open, onClose, date, party, experience }: { open: b
               <p className="mt-5 text-body">
                 Your waitlist reference is <strong className="font-semibold text-ivory">{ref}</strong>. You are number {waitPos} in line for {formatDate(date)}, {partyLabel(party)}.
               </p>
-              <p className="mt-3 text-sm text-muted">If a seat opens we will email you straight away and hold it for you for 30 minutes.</p>
+              <NextSteps kind="waitlist" />
             </>
           ) : (
             <>
               <p className="mt-5 text-body">
                 Your reference is <strong className="font-semibold text-ivory">{ref}</strong>. {formatDate(date)} at {seating}, {partyLabel(party)}.
               </p>
-              <p className="mt-3 text-sm text-muted">A confirmation email with a link to change or cancel is on its way. We will also ask you to reconfirm 48 hours before.</p>
+              <BookingActions links={links} />
+              <NextSteps kind="booking" />
             </>
           )}
           <button type="button" onClick={onClose} className="btn-ochre mt-8 min-h-12 rounded-full px-8 text-sm font-semibold uppercase tracking-[.14em]">Close</button>

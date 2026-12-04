@@ -1,15 +1,16 @@
-import { EXPERIENCES, SEATINGS, formatDate, isOpenDay, todayLocal, upcomingOpenDates, MAX_ADVANCE_DAYS, addDays, validateEmail, validateReservation, type Seating } from '../../src/shared/booking.ts';
+import { EXPERIENCES, SEATINGS, formatDate, isOpenDay, todayLocal, upcomingOpenDates, MAX_ADVANCE_DAYS, addDays, validateEmail, validateReservation, type ReservationRecord, type Seating } from '../../src/shared/booking.ts';
 import { COURSES, EXPERIENCE_INFO, SIGNATURES, SOMMELIER, TAG_LABEL } from '../../src/shared/siteContent.ts';
 import { VENUE, addressLine } from '../../src/shared/venue.ts';
 import * as store from '../store.ts';
 import { alternatives, createReservation } from '../bookingService.ts';
-import { cancelBooking, changeBooking, joinWaitlist, reconfirmBooking } from '../bookingActions.ts';
+import { canChange, cancelBooking, changeBooking, joinWaitlist, reconfirmBooking } from '../bookingActions.ts';
 import { inquiryMail, send } from '../mail.ts';
-import { manageUrl } from '../links.ts';
-import { emitN8nEvent } from '../n8n.ts';
 import { WindowCounter, cfgInt } from '../limits.ts';
 import { recordStrike } from './abuse.ts';
-import { activeProvider, complete, AiUnavailable, type Msg, type ToolCall, type ToolDef } from './deepseek.ts';
+import { activeProvider, complete, AiUnavailable, estimateCostUsd, newMeter, type Meter, type Msg, type ToolCall, type ToolDef } from './deepseek.ts';
+import * as admin from '../admin.ts';
+import { emit } from '../events.ts';
+import { bookingLinks, type BookingLinks } from '../bookingLinks.ts';
 import { asksForConfirmation, claimsBooked, cleanOutput, cleanText, isAffirmative, markUsed, signPending, verifyPending, looksLikeInjection } from './guardrails.ts';
 
 export { AiUnavailable };
@@ -19,6 +20,10 @@ export { AiUnavailable };
 const aiBookingsPerIp = new WindowCounter(cfgInt('AI_BOOKINGS_PER_IP_DAY', 3), 24 * 3600_000);
 const aiWaitlistPerIp = new WindowCounter(cfgInt('AI_WAITLIST_PER_IP_DAY', 5), 24 * 3600_000);
 const aiBookingsGlobal = new WindowCounter(cfgInt('AI_BOOKINGS_PER_HOUR', 120), 3600_000, 1);
+// Reference+email misses per IP. Low on purpose: a real guest mistypes once or twice, a script guessing
+// references hits this within seconds, and each miss is also an abuse strike.
+const aiLookupMissesPerIp = new WindowCounter(cfgInt('AI_LOOKUP_MISSES_PER_IP_HOUR', 5), 3600_000);
+const aiInquiriesPerIp = new WindowCounter(cfgInt('AI_INQUIRIES_PER_IP_DAY', 3), 24 * 3600_000);
 
 export interface ChatTurn {
   role: 'user' | 'assistant';
@@ -31,7 +36,7 @@ export interface AgentResult {
   actions?: { label: string; message: string }[];
   availability?: { date: string; dateLabel: string; open: boolean; seatings: { seating: string; seatsLeft: number }[] };
   summary?: { date: string; seating: string; party: number; experience: string; name: string; email: string; phone?: string | null; notes?: string | null };
-  booking?: { id: string; date: string; seating: string; party: number; experience: string; manageUrl?: string };
+  booking?: { id: string; date: string; seating: string; party: number; experience: string; links?: BookingLinks };
 }
 
 const MAX_STEPS = 5;
@@ -213,6 +218,24 @@ interface Ctx {
   recoverableText: string | null;
 }
 
+type Owned = { ok: true; record: ReservationRecord } | { ok: false; error: string };
+/** Resolve a guest's own booking from reference + email, with a per-IP miss budget. */
+function findOwned(args: Record<string, unknown>, ctx: Ctx): Owned {
+  const ref = cleanText(args.reference, 20).toUpperCase();
+  const email = validateEmail(args.email);
+  if (!ref || !email) return { ok: false, error: 'Please provide both the booking reference (AO-XXXXXXXX) and the email it was made with.' };
+  if (aiLookupMissesPerIp.count(ctx.ip) >= aiLookupMissesPerIp.max) {
+    return { ok: false, error: 'Too many unmatched lookups. Please use the link in your confirmation email, or contact the restaurant.' };
+  }
+  const r = store.getReservation(ref);
+  if (!r || r.email.toLowerCase() !== email.toLowerCase()) {
+    aiLookupMissesPerIp.hit(ctx.ip);
+    recordStrike(ctx.ip);
+    return { ok: false, error: 'No booking found matching that reference and email.' };
+  }
+  return { ok: true, record: r };
+}
+
 const slotText = (s: { date: string; seating: string; seatsLeft: number }) => `${formatDate(s.date)} ${s.seating} (${s.seatsLeft} seats left)`;
 
 function siteInfo(topic: string): unknown {
@@ -317,17 +340,18 @@ async function runTool(name: string, rawArgs: string, ctx: Ctx): Promise<unknown
       if (!aiBookingsGlobal.hit('*').ok || !aiBookingsPerIp.hit(ctx.ip).ok) return { ok: false, error: 'Too many bookings made through chat. Please use the booking form or email us.' };
       const out = await createReservation({ date: p.date, seating: p.seating, party: p.party, experience: p.experience, name: p.name, email: p.email, phone: p.phone, notes: p.notes, consent: true }, 'ai');
       if (!out.ok) return { ok: false, error: out.message };
-      ctx.booking = { id: out.record.id, date: out.record.date, seating: out.record.seating, party: out.record.party, experience: out.record.experience, manageUrl: manageUrl(out.record.id) };
+      ctx.booking = { id: out.record.id, date: out.record.date, seating: out.record.seating, party: out.record.party, experience: out.record.experience, links: bookingLinks(out.record) };
       ctx.pendingOut = null;
       return { ok: true, reference: out.record.id, note: 'A confirmation email is being sent to the guest.' };
     }
 
+    // Existing bookings: the guest proves ownership with reference + email (both must match).
+    // Every miss counts against the IP, so the chat cannot be used to guess references or
+    // confirm whether an email has a booking. The error text is the same for every kind of miss.
     case 'lookup_reservation': {
-      const ref = cleanText(args.reference, 20).toUpperCase();
-      const email = validateEmail(args.email);
-      if (!ref || !email) return { ok: false, error: 'Please provide both the booking reference (AO-XXXXXXXX) and email address.' };
-      const r = store.getReservation(ref);
-      if (!r || r.email.toLowerCase() !== email) return { ok: false, error: 'No booking found matching that reference and email.' };
+      const own = findOwned(args, ctx);
+      if (!own.ok) return own;
+      const r = own.record;
       return {
         ok: true,
         reference: r.id,
@@ -343,41 +367,47 @@ async function runTool(name: string, rawArgs: string, ctx: Ctx): Promise<unknown
     }
 
     case 'reconfirm_reservation': {
-      const ref = cleanText(args.reference, 20).toUpperCase();
-      const email = validateEmail(args.email);
-      if (!ref || !email) return { ok: false, error: 'Please provide both the booking reference and email.' };
-      const existing = store.getReservation(ref);
-      if (!existing || existing.email.toLowerCase() !== email) return { ok: false, error: 'No booking found matching that reference and email.' };
-      const out = await reconfirmBooking(ref);
-      return out.ok ? { ok: true, reference: ref, status: 'reconfirmed', date: formatDate(out.record.date), seating: out.record.seating } : { ok: false, error: 'That reservation is already cancelled.' };
+      const own = findOwned(args, ctx);
+      if (!own.ok) return own;
+      const out = await reconfirmBooking(own.record.id);
+      return out.ok ? { ok: true, reference: out.record.id, status: 'reconfirmed', date: formatDate(out.record.date), seating: out.record.seating } : { ok: false, error: 'That reservation is already cancelled.' };
     }
 
     case 'modify_reservation': {
-      const ref = cleanText(args.reference, 20).toUpperCase();
-      const email = validateEmail(args.email);
+      const own = findOwned(args, ctx);
+      if (!own.ok) return own;
+      // Same rule as the manage page: once service has begun, changes go through the team.
+      if (!canChange(own.record)) return { ok: false, error: 'That seating has already started, so it can no longer be changed online. Please contact the restaurant.' };
       const date = cleanText(args.date, 10);
       const seating = cleanText(args.seating, 5) as Seating;
       const party = Number(args.party);
-      if (!ref || !email) return { ok: false, error: 'Please provide both the booking reference and email.' };
-      const existing = store.getReservation(ref);
-      if (!existing || existing.email.toLowerCase() !== email) return { ok: false, error: 'No booking found matching that reference and email.' };
-      const out = await changeBooking(ref, { date, seating, party });
-      if (!out.ok) {
-        return { ok: false, error: out.reason === 'full' ? `Not enough seats left (${out.seatsLeft ?? 0} available).` : `Could not modify booking (${out.reason}).` };
+      // store.modify re-validates date, seating, party and capacity under the write lock; this only
+      // stops obviously malformed input before it gets there.
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !SEATINGS.includes(seating) || !Number.isInteger(party)) {
+        return { ok: false, error: 'Please give the new date (YYYY-MM-DD), seating and party size.' };
       }
-      ctx.booking = { id: out.record.id, date: out.record.date, seating: out.record.seating, party: out.record.party, experience: out.record.experience, manageUrl: manageUrl(out.record.id) };
-      return { ok: true, reference: out.record.id, date: formatDate(out.record.date), seating: out.record.seating, party: out.record.party, note: 'Updated confirmation email sent.' };
+      const out = await changeBooking(own.record.id, { date, seating, party });
+      if (!out.ok) {
+        const why: Record<string, string> = {
+          full: `Not enough seats left at that seating (${out.seatsLeft ?? 0} available).`,
+          past: 'That seating has already started. Please choose a later one.',
+          duplicate: 'There is already a booking under this email at that seating.',
+          invalid: 'That date or party size is not available for booking.',
+          cancelled: 'That reservation is already cancelled.',
+        };
+        return { ok: false, error: why[out.reason] ?? 'Could not change that booking. Please contact the restaurant.' };
+      }
+      ctx.booking = { id: out.record.id, date, seating, party, experience: out.record.experience, links: bookingLinks({ ...out.record, date, seating, party }) };
+      return { ok: true, reference: out.record.id, date: formatDate(date), seating, party, note: 'Updated confirmation email sent.' };
     }
 
     case 'cancel_reservation': {
       if (args.confirm !== true) return { ok: false, error: 'Ask the guest to confirm they want to cancel before cancelling.' };
-      const ref = cleanText(args.reference, 20).toUpperCase();
-      const email = validateEmail(args.email);
-      if (!ref || !email) return { ok: false, error: 'Please provide both the booking reference and email.' };
-      const existing = store.getReservation(ref);
-      if (!existing || existing.email.toLowerCase() !== email) return { ok: false, error: 'No booking found matching that reference and email.' };
-      const out = await cancelBooking(ref, 'guest');
-      return out.ok ? { ok: true, reference: ref, status: 'cancelled', note: 'Cancellation email sent and freed seats offered to waitlisted guests.' } : { ok: false, error: 'That booking is already cancelled.' };
+      const own = findOwned(args, ctx);
+      if (!own.ok) return own;
+      if (!canChange(own.record)) return { ok: false, error: 'That seating has already started, so it can no longer be cancelled online. Please contact the restaurant.' };
+      const out = await cancelBooking(own.record.id, 'guest');
+      return out.ok ? { ok: true, reference: own.record.id, status: 'cancelled', note: 'Cancellation email sent.' } : { ok: false, error: 'That booking is already cancelled.' };
     }
 
     case 'submit_private_dining_inquiry': {
@@ -386,10 +416,13 @@ async function runTool(name: string, rawArgs: string, ctx: Ctx): Promise<unknown
       const email = validateEmail(args.email);
       const message = cleanText(args.message, 1000);
       if (name.length < 2 || !email || message.length < 10) return { ok: false, error: 'Please provide guest name, valid email, and brief event details (at least 10 characters).' };
-      const rec = await store.addInquiry({ name, email, message, source: 'ai' });
+      // Same per-IP cap as the contact form path would want: stop the chat being an inquiry spam relay.
+      if (!aiInquiriesPerIp.hit(ctx.ip).ok) return { ok: false, error: 'We already have your inquiry. Our events team will be in touch.' };
+      const rec = await store.addInquiry({ name, email, message });
       void send(inquiryMail({ name, email, message }));
-      emitN8nEvent('inquiry.created', { id: rec.id, name, email, message, source: 'ai' });
-      return { ok: true, inquiryReference: rec.id, note: 'Private dining inquiry logged and dispatched to our events team.' };
+      // Event carries the id only: n8n fetches details over the authenticated agent API if it needs them.
+      emit('inquiry.received', { id: rec.id, source: 'ai' });
+      return { ok: true, inquiryReference: rec.id, note: 'Private dining inquiry logged and passed to our events team.' };
     }
 
     default:
@@ -442,7 +475,28 @@ function toolsForTurn(lastUser: string, hasPending: boolean): ToolDef[] {
   return TOOLS.filter((t) => keep.has(t.function.name));
 }
 
+/** One guest message through the concierge, costed and logged for the dashboard (and announced to n8n). */
 export async function runAgent(turns: ChatTurn[], pendingIn: string | null, ip: string): Promise<AgentResult> {
+  const meter = newMeter();
+  const t0 = Date.now();
+  let status: 'ok' | 'error' = 'ok';
+  let booked = false;
+  try {
+    const r = await runAgentInner(turns, pendingIn, ip, meter);
+    booked = !!r.booking;
+    return r;
+  } catch (err) {
+    status = 'error';
+    throw err;
+  } finally {
+    if (meter.calls > 0) {
+      admin.addRun({ agent: 'concierge', status, summary: booked ? 'Booking confirmed in chat' : 'Chat reply', tokensIn: meter.tokensIn, tokensOut: meter.tokensOut, costUsd: estimateCostUsd(meter), durationMs: Date.now() - t0 });
+      emit('chat.completed', { booked, calls: meter.calls, tokensIn: meter.tokensIn, tokensOut: meter.tokensOut });
+    }
+  }
+}
+
+async function runAgentInner(turns: ChatTurn[], pendingIn: string | null, ip: string, meter: Meter): Promise<AgentResult> {
   const userTurns = turns.filter((t) => t.role === 'user').length;
   const lastUser = turns.filter((t) => t.role === 'user').at(-1)?.content ?? '';
 
@@ -483,7 +537,7 @@ export async function runAgent(turns: ChatTurn[], pendingIn: string | null, ip: 
   let text = '';
   let corrected = false;
   for (let step = 0; step < MAX_STEPS; step++) {
-    const reply = await complete(messages, activeTools);
+    const reply = await complete(messages, activeTools, meter);
     const calls: ToolCall[] = (reply.tool_calls ?? []).slice(0, MAX_TOOL_CALLS_PER_STEP);
     if (!calls.length) {
       text = reply.content ?? '';

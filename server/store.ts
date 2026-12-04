@@ -9,15 +9,14 @@ import {
   isOpenDay,
   slotStartMs,
   todayLocal,
-  type BookingSource,
   type Experience,
-  type InquiryRecord,
   type ReservationInput,
   type ReservationRecord,
   type Seating,
   type WaitlistEntry,
 } from '../src/shared/booking.ts';
 import { cfgInt } from './limits.ts';
+import { capFor } from './admin.ts';
 
 // Append-only JSONL files. Fine for a single-instance restaurant site; swap for
 // Postgres/Supabase behind the same interface when running multiple instances.
@@ -185,7 +184,7 @@ export function availability(date: string, now = Date.now()) {
   const taken = seatsTaken(date);
   return SEATINGS.map((seating) => ({
     seating,
-    seatsLeft: Math.max(0, SEATS_PER_SEATING - taken[seating] - heldSeats(date, seating, now)),
+    seatsLeft: Math.max(0, capFor(date, seating) - taken[seating] - heldSeats(date, seating, now)),
   }));
 }
 
@@ -212,12 +211,12 @@ const MAX_PENDING = cfgInt('BOOKING_MAX_PENDING', 500);
 const MAX_PER_EMAIL_DAY = cfgInt('BOOKING_MAX_PER_EMAIL_DAY', 3);
 let pending = 0;
 
-function newRecord(input: Omit<ReservationInput, 'website' | 'consent'>, source?: BookingSource): ReservationRecord {
+function newRecord(input: Omit<ReservationInput, 'website' | 'consent'>, source?: ReservationRecord['source']): ReservationRecord {
   const { date, seating, party, experience, name, email, phone, notes } = input;
-  return { date, seating, party, experience, name, email, phone, notes, ...(source ? { source } : {}), id: 'AO-' + crypto.randomBytes(4).toString('hex').toUpperCase(), createdAt: new Date().toISOString() };
+  return { date, seating, party, experience, name, email, phone, notes, source, id: 'AO-' + crypto.randomBytes(4).toString('hex').toUpperCase(), createdAt: new Date().toISOString() };
 }
 
-export function book(input: ReservationInput, source?: BookingSource): Promise<BookResult> {
+export function book(input: ReservationInput, source?: ReservationRecord['source']): Promise<BookResult> {
   if (pending >= MAX_PENDING) return Promise.resolve({ ok: false, reason: 'busy' });
   pending++;
   return serial<BookResult>(() => {
@@ -229,7 +228,7 @@ export function book(input: ReservationInput, source?: BookingSource): Promise<B
       if (dupe) return { ok: false, reason: 'duplicate', record: dupe };
       const dayAgo = Date.now() - 24 * 3600 * 1000;
       if (mine.filter((r) => Date.parse(r.createdAt) > dayAgo).length >= MAX_PER_EMAIL_DAY) return { ok: false, reason: 'email_limit' };
-      const left = SEATS_PER_SEATING - (seatIndex.get(seatKey(input.date, input.seating)) ?? 0) - heldSeats(input.date, input.seating);
+      const left = capFor(input.date, input.seating) - (seatIndex.get(seatKey(input.date, input.seating)) ?? 0) - heldSeats(input.date, input.seating);
       if (input.party > left) return { ok: false, reason: 'full', seatsLeft: Math.max(0, left) };
       const record = newRecord(input, source);
       append(RES_FILE, record); // durable first, then the index: a crash never shows a seat that was not saved
@@ -269,6 +268,11 @@ export function markReminder(id: string, kind: 'r48' | 'r30' | 'r4' | 'released'
   return serial(() => emit({ type: 'reminder', id, kind, at: new Date().toISOString() }));
 }
 
+/** Seats may have opened without a cancellation (an admin raised a cap or reopened a night): offer them to the waitlist. */
+export function recheckWaitlist(date: string, now = Date.now()): Promise<WaitlistEntry[]> {
+  return serial(() => offerFreedSeats(date, now));
+}
+
 // ---- staff dashboard ----
 
 const copy = (r: ReservationRecord): ReservationRecord => ({ ...r, reminders: r.reminders && { ...r.reminders } });
@@ -286,6 +290,13 @@ export const waitlistOn = (date: string): WaitlistEntry[] =>
     .filter((e) => e.date === date && (e.status === 'waiting' || e.status === 'offered'))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
     .map((e) => ({ ...e }));
+
+/** Every booking (any status) with a service date in [from, to], oldest first. For reports and agents. */
+export const reservationsBetween = (from: string, to: string): ReservationRecord[] =>
+  [...byId.values()].filter((r) => r.date >= from && r.date <= to).sort((a, b) => a.date.localeCompare(b.date) || a.seating.localeCompare(b.seating)).map(copy);
+export const waitlistBetween = (from: string, to: string): WaitlistEntry[] =>
+  [...wl.values()].filter((e) => e.date >= from && e.date <= to).map((e) => ({ ...e }));
+export const allReservations = (): ReservationRecord[] => [...byId.values()].map(copy);
 
 export function setAttendance(id: string, state: 'arrived' | 'noshow' | null): Promise<{ ok: boolean }> {
   return serial(() => {
@@ -339,7 +350,7 @@ export function modify(id: string, to: { date: string; seating: Seating; party: 
     if ((byEmail.get(r.email) ?? []).some((o) => o.id !== id && isActive(o) && o.date === to.date && o.seating === to.seating)) return { ok: false, reason: 'duplicate' };
     const sameSlot = r.date === to.date && r.seating === to.seating;
     const taken = (seatIndex.get(seatKey(to.date, to.seating)) ?? 0) - (sameSlot ? r.party : 0);
-    const left = SEATS_PER_SEATING - taken - heldSeats(to.date, to.seating);
+    const left = capFor(to.date, to.seating) - taken - heldSeats(to.date, to.seating);
     if (to.party > left) return { ok: false, reason: 'full', seatsLeft: Math.max(0, left) };
     const before = { date: r.date, seating: r.seating, party: r.party };
     emit({ type: 'modify', id, at: new Date().toISOString(), ...to });
@@ -373,7 +384,7 @@ function offerFreedSeats(date: string, now = Date.now()): WaitlistEntry[] {
   if (slotStartMs(date, SEATINGS[SEATINGS.length - 1]) <= now) return made;
   for (const seating of SEATINGS) {
     if (slotStartMs(date, seating) <= now) continue;
-    let free = SEATS_PER_SEATING - (seatIndex.get(seatKey(date, seating)) ?? 0) - heldSeats(date, seating, now);
+    let free = capFor(date, seating) - (seatIndex.get(seatKey(date, seating)) ?? 0) - heldSeats(date, seating, now);
     for (const e of waitingFor(date)) {
       if (e.status !== 'waiting' || free <= 0) continue;
       if ((e.seating === 'any' || e.seating === seating) && e.party <= free) {
@@ -396,7 +407,7 @@ export function joinWaitlist(input: { date: string; seating: Seating | 'any'; pa
     const seatings = input.seating === 'any' ? [...SEATINGS] : [input.seating];
     if (seatings.every((s) => slotStartMs(input.date, s) <= now)) return { ok: false, reason: 'past' };
     // Only a genuinely full night needs a waitlist; otherwise they should simply book.
-    const fits = seatings.some((s) => slotStartMs(input.date, s) > now && SEATS_PER_SEATING - (seatIndex.get(seatKey(input.date, s)) ?? 0) - heldSeats(input.date, s, now) >= input.party);
+    const fits = seatings.some((s) => slotStartMs(input.date, s) > now && capFor(input.date, s) - (seatIndex.get(seatKey(input.date, s)) ?? 0) - heldSeats(input.date, s, now) >= input.party);
     if (fits) return { ok: false, reason: 'available' };
     const mine = [...wl.values()].filter((e) => e.email === input.email && (e.status === 'waiting' || e.status === 'offered'));
     if (mine.some((e) => e.date === input.date && (e.seating === input.seating || e.seating === 'any' || input.seating === 'any'))) return { ok: false, reason: 'duplicate' };
@@ -430,7 +441,7 @@ export function acceptOffer(id: string): Promise<AcceptResult> {
     if (!liveOffer(e, now)) return { ok: false, reason: 'expired' };
     const seating = e.offerSeating!;
     if ((byEmail.get(e.email) ?? []).some((r) => isActive(r) && r.date === e.date && r.seating === seating)) return { ok: false, reason: 'duplicate' };
-    const left = SEATS_PER_SEATING - (seatIndex.get(seatKey(e.date, seating)) ?? 0) - heldSeats(e.date, seating, now, e.id);
+    const left = capFor(e.date, seating) - (seatIndex.get(seatKey(e.date, seating)) ?? 0) - heldSeats(e.date, seating, now, e.id);
     if (e.party > left) return { ok: false, reason: 'full' };
     const record = newRecord({ date: e.date, seating, party: e.party, experience: e.experience, name: e.name, email: e.email, phone: e.phone, notes: e.notes }, 'waitlist');
     append(RES_FILE, record);
@@ -516,184 +527,22 @@ export function unsubscribe(email: string): Promise<{ removed: boolean }> {
   });
 }
 
-const inquiries: InquiryRecord[] = readLines<InquiryRecord>(INQ_FILE).map((r, i) => ({
-  ...r,
-  id: r.id || `INQ-${String(i + 1).padStart(4, '0')}`,
-}));
-
-export function addInquiry(row: { name: string; email: string; message: string; source?: 'form' | 'ai' }): Promise<InquiryRecord> {
+// ---- enquiries (private dining etc.) ----
+export interface Inquiry { id: string; name: string; email: string; message: string; createdAt: string }
+const inquiries = new Map<string, Inquiry>();
+const inqId = (createdAt: string, email: string) => 'inq_' + crypto.createHash('sha1').update(`${createdAt}|${email}`).digest('hex').slice(0, 8);
+for (const r of readLines<Omit<Inquiry, 'id'> & { id?: string }>(INQ_FILE)) {
+  const id = r.id ?? inqId(r.createdAt, r.email); // rows written before ids existed get a stable derived one
+  inquiries.set(id, { ...r, id });
+}
+export function addInquiry(row: { name: string; email: string; message: string }): Promise<Inquiry> {
   return serial(() => {
-    const rec: InquiryRecord = {
-      id: 'INQ-' + crypto.randomBytes(4).toString('hex').toUpperCase(),
-      name: row.name,
-      email: row.email,
-      message: row.message,
-      source: row.source ?? 'form',
-      createdAt: new Date().toISOString(),
-    };
-    append(INQ_FILE, rec);
-    inquiries.push(rec);
-    return rec;
+    const createdAt = new Date().toISOString();
+    const inq: Inquiry = { ...row, createdAt, id: 'inq_' + crypto.randomBytes(4).toString('hex') };
+    append(INQ_FILE, inq);
+    inquiries.set(inq.id, inq);
+    return inq;
   });
 }
-
-export const recentInquiries = (limit = 50): InquiryRecord[] =>
-  [...inquiries].reverse().slice(0, limit).map((i) => ({ ...i }));
-
-// ---- Runtime Admin & Agent Controls ----
-
-export interface RuntimeConfig {
-  conciergeEnabled: boolean;
-  autoReleaseEnabled: boolean;
-  n8nEventsEnabled: boolean;
-  llmProvider: 'auto' | 'ollama' | 'deepseek';
-}
-
-const CONFIG_FILE = path.join(DATA_DIR, 'agent-config.json');
-function loadRuntimeConfig(): RuntimeConfig {
-  const defaults: RuntimeConfig = {
-    conciergeEnabled: true,
-    autoReleaseEnabled: process.env.AUTO_RELEASE_UNCONFIRMED !== 'false',
-    n8nEventsEnabled: true,
-    llmProvider: (process.env.AI_PROVIDER as RuntimeConfig['llmProvider']) || 'auto',
-  };
-  try {
-    if (fs.existsSync(CONFIG_FILE)) {
-      const parsed = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8')) as Partial<RuntimeConfig>;
-      return { ...defaults, ...parsed };
-    }
-  } catch { /* fallback to defaults */ }
-  return defaults;
-}
-let runtimeConfig: RuntimeConfig = loadRuntimeConfig();
-
-export const getRuntimeConfig = (): RuntimeConfig => ({ ...runtimeConfig });
-
-export function setRuntimeConfig(patch: Partial<RuntimeConfig>): Promise<RuntimeConfig> {
-  return serial(() => {
-    runtimeConfig = { ...runtimeConfig, ...patch };
-    fs.writeFileSync(CONFIG_FILE, JSON.stringify(runtimeConfig, null, 2), { mode: 0o600 });
-    return { ...runtimeConfig };
-  });
-}
-
-// ---- Comprehensive Reservation & Agent Analytics Report ----
-
-export interface ReservationReport {
-  generatedAt: string;
-  windowDays: number;
-  from: string;
-  to: string;
-  totals: {
-    activeBookings: number;
-    covers: number;
-    reconfirmed: number;
-    reconfirmRatePct: number;
-    arrivedCovers: number;
-    noshowCovers: number;
-    noShowRatePct: number;
-    cancelledBookings: number;
-    autoReleasedBookings: number;
-    occupancyPct: number;
-  };
-  bySource: Record<string, { bookings: number; covers: number }>;
-  bySeating: Record<string, { bookings: number; covers: number }>;
-  byExperience: Record<string, { bookings: number; covers: number }>;
-  waitlist: { waiting: number; offered: number; accepted: number; expired: number; total: number };
-  inquiries: { total: number; recent: InquiryRecord[] };
-  upcomingNights: { date: string; covers: number; capacity: number; occupancyPct: number; waitlistCount: number; seatings: { seating: Seating; seatsLeft: number }[] }[];
-}
-
-export function reportSummary(windowDays = 30, now = Date.now()): ReservationReport {
-  const today = todayLocal(new Date(now));
-  const from = addDays(today, -windowDays);
-  const to = addDays(today, windowDays);
-
-  let activeBookings = 0, covers = 0, reconfirmed = 0, arrivedCovers = 0, noshowCovers = 0, cancelledBookings = 0, autoReleasedBookings = 0;
-  const bySource: Record<string, { bookings: number; covers: number }> = {};
-  const bySeating: Record<string, { bookings: number; covers: number }> = { '17:30': { bookings: 0, covers: 0 }, '20:45': { bookings: 0, covers: 0 } };
-  const byExperience: Record<string, { bookings: number; covers: number }> = {};
-
-  for (const r of byId.values()) {
-    if (r.date < from || r.date > to) continue;
-    if (!isActive(r)) {
-      cancelledBookings++;
-      if (r.cancelledBy === 'system') autoReleasedBookings++;
-      continue;
-    }
-    activeBookings++;
-    covers += r.party;
-    if (r.reconfirmedAt) reconfirmed++;
-    if (r.attendance === 'arrived') arrivedCovers += r.party;
-    if (r.attendance === 'noshow') noshowCovers += r.party;
-    const src = r.source || 'form';
-    bySource[src] = bySource[src] || { bookings: 0, covers: 0 };
-    bySource[src].bookings++;
-    bySource[src].covers += r.party;
-
-    bySeating[r.seating] = bySeating[r.seating] || { bookings: 0, covers: 0 };
-    bySeating[r.seating].bookings++;
-    bySeating[r.seating].covers += r.party;
-
-    byExperience[r.experience] = byExperience[r.experience] || { bookings: 0, covers: 0 };
-    byExperience[r.experience].bookings++;
-    byExperience[r.experience].covers += r.party;
-  }
-
-  let openNightsInRange = 0;
-  for (let d = from; d <= today; d = addDays(d, 1)) if (isOpenDay(d)) openNightsInRange++;
-  const totalCapacity = Math.max(1, openNightsInRange * SEATINGS.length * SEATS_PER_SEATING);
-  const pastCovers = [...byId.values()].filter((r) => isActive(r) && r.date >= from && r.date <= today).reduce((n, r) => n + r.party, 0);
-
-  const wlStats = { waiting: 0, offered: 0, accepted: 0, expired: 0, total: 0 };
-  for (const e of wl.values()) {
-    wlStats.total++;
-    if (e.status === 'waiting') wlStats.waiting++;
-    else if (e.status === 'offered') wlStats.offered++;
-    else if (e.status === 'accepted') wlStats.accepted++;
-    else if (e.status === 'expired') wlStats.expired++;
-  }
-
-  const upcomingNights: ReservationReport['upcomingNights'] = [];
-  for (let i = 0; upcomingNights.length < 10 && i < 60; i++) {
-    const d = addDays(today, i);
-    if (!isOpenDay(d)) continue;
-    const av = availability(d, now);
-    const cap = SEATINGS.length * SEATS_PER_SEATING;
-    const nightCovers = reservationsOn(d).filter(isActive).reduce((n, r) => n + r.party, 0);
-    upcomingNights.push({
-      date: d,
-      covers: nightCovers,
-      capacity: cap,
-      occupancyPct: Math.round((nightCovers / cap) * 100),
-      waitlistCount: waitlistOn(d).length,
-      seatings: av,
-    });
-  }
-
-  const decided = arrivedCovers + noshowCovers;
-  return {
-    generatedAt: new Date(now).toISOString(),
-    windowDays,
-    from,
-    to,
-    totals: {
-      activeBookings,
-      covers,
-      reconfirmed,
-      reconfirmRatePct: activeBookings ? Math.round((reconfirmed / activeBookings) * 100) : 0,
-      arrivedCovers,
-      noshowCovers,
-      noShowRatePct: decided ? Math.round((noshowCovers / decided) * 100) : 0,
-      cancelledBookings,
-      autoReleasedBookings,
-      occupancyPct: Math.min(100, Math.round((pastCovers / totalCapacity) * 100)),
-    },
-    bySource,
-    bySeating,
-    byExperience,
-    waitlist: wlStats,
-    inquiries: { total: inquiries.length, recent: recentInquiries(10) },
-    upcomingNights,
-  };
-}
+export const getInquiry = (id: string): Inquiry | undefined => (inquiries.has(id) ? { ...inquiries.get(id)! } : undefined);
+export const listInquiries = (limit = 100): Inquiry[] => [...inquiries.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt)).slice(0, limit).map((i) => ({ ...i }));
