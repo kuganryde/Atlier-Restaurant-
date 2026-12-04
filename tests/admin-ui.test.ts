@@ -34,7 +34,7 @@ const hooks: any[] = [];
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (url: any, init: any) => {
   const u = String(url);
-  if (u.startsWith('https://api.resend.com')) { emails.push(JSON.parse(init.body)); return new Response('{"id":"x"}', { status: 200 }); }
+  if (new URL(u).host === 'api.resend.com') { emails.push(JSON.parse(init.body)); return new Response('{"id":"x"}', { status: 200 }); }
   if (u === 'http://n8n.test/webhook/ochre') { hooks.push(JSON.parse(init.body)); return new Response('ok', { status: 200 }); }
   return realFetch(url, init);
 }) as typeof fetch;

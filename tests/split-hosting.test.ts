@@ -63,7 +63,7 @@ test('the Vercel config rewrites only the read-only pages, adds security headers
   const keys = v.headers.flatMap((h: any) => h.headers.map((x: any) => x.key));
   for (const k of ['Strict-Transport-Security', 'X-Content-Type-Options', 'X-Frame-Options', 'Referrer-Policy']) assert.ok(keys.includes(k), k);
   const script = fs.readFileSync(path.resolve('scripts/set-api-host.mjs'), 'utf8');
-  assert.match(script, /api\.yourdomain\.com/);
+  assert.ok(script.includes('usage: node scripts/set-api-host.mjs api.yourdomain.com'));
 });
 
 test('the VPS stack runs the app privately behind Caddy and hides the agent API from the internet', () => {

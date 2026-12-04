@@ -24,13 +24,13 @@ const emails: any[] = [];
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (url: any, init: any) => {
   const u = String(url);
-  if (u.startsWith('https://api.deepseek.com')) {
+  if (new URL(u).host === 'api.deepseek.com') {
     modelCalls.push(JSON.parse(init.body));
     const next = script.shift();
     if (!next) return new Response('{}', { status: 500 });
     return new Response(JSON.stringify({ choices: [{ message: { role: 'assistant', content: null, ...next } }] }), { status: 200 });
   }
-  if (u.startsWith('https://api.resend.com')) {
+  if (new URL(u).host === 'api.resend.com') {
     emails.push(JSON.parse(init.body));
     return new Response('{"id":"x"}', { status: 200 });
   }

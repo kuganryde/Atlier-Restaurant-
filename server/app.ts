@@ -161,6 +161,9 @@ export function createApp({ isProd = false }: { isProd?: boolean } = {}) {
   // Self-service pages linked from emails: manage a booking, claim a waitlist seat.
   registerPages(app, rateLimit([40, 60_000]));
   // Staff dashboard: password-gated, disabled entirely unless STAFF_PASSWORD is set.
+  // Dashboard pages and actions are behind a session, but still cap per-IP request volume so a stolen
+  // or scripted session cannot hammer the JSONL store. Generous enough for a busy service night.
+  app.use('/staff', rateLimit([120, 60_000], [2000, 3_600_000]));
   registerStaff(app);
   // The API n8n uses. Disabled (404) unless AGENT_API_TOKEN is set.
   registerAgentApi(app);

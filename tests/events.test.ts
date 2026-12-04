@@ -40,7 +40,7 @@ globalThis.fetch = (async (url: any, init: any) => {
     hits.push({ headers: init.headers, raw: init.body, body: JSON.parse(init.body) });
     return respond();
   }
-  if (u.startsWith('https://api.deepseek.com')) {
+  if (new URL(u).host === 'api.deepseek.com') {
     providerCalls++;
     return new Response(JSON.stringify({ choices: [{ message: { content: 'Welcome to the hearth.' } }], usage: { prompt_tokens: 1200, completion_tokens: 80 } }), { status: 200 });
   }

@@ -29,7 +29,7 @@ process.env.APP_URL = base;
 const emails: any[] = [];
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (url: any, init: any) => {
-  if (String(url).startsWith('https://api.resend.com')) {
+  if (new URL(String(url)).host === 'api.resend.com') {
     emails.push(JSON.parse(init.body));
     return new Response('{"id":"x"}', { status: 200 });
   }

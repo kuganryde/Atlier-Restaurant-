@@ -182,7 +182,8 @@ export function registerAgentApi(app: Express) {
     if (!notify.hit('*').ok) return fail(res, 429, 'Notification budget for this hour is used up.');
     const key = typeof req.body?.key === 'string' ? cleanText(req.body.key, 80) : undefined;
     void send(staffReportMail(subject, text, key));
-    console.log(`[agent] staff report queued: ${subject.slice(0, 80)}`);
+    // Subject is caller-supplied: log its size only, never its text (log injection, and it may carry guest names).
+    console.log(`[agent] staff report queued (${subject.length} chars)`);
     res.status(202).json({ queued: true });
   });
 

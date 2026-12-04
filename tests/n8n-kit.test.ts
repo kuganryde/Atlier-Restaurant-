@@ -136,5 +136,5 @@ test('the enquiry agent treats guest text as data, has no tools, and only ever s
   assert.ok(urls.some((u: string) => u.endsWith('/api/agent/drafts')));
   const allowed = /\/api\/agent\/(settings|inquiries\/|site-facts|drafts|notify|runs)|chat\/completions/;
   for (const u of urls) assert.match(u, allowed, `the events workflow may only call read, draft, notify and log endpoints, not ${u}`);
-  assert.ok(!wf.nodes.some((n: any) => n.parameters?.url && /api\.resend\.com/.test(String(n.parameters.url))), 'this workflow cannot email a guest directly');
+  assert.ok(!wf.nodes.some((n: any) => n.parameters?.url && /(^|[^a-z0-9.-])([a-z0-9-]+\.)*resend\.com(?![a-z0-9-])/i.test(String(n.parameters.url))), 'this workflow cannot email a guest directly');
 });

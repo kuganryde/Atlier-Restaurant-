@@ -22,7 +22,7 @@ let providerCalls = 0;
 let delayMs = 0;
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (url: any, init: any) => {
-  if (String(url).startsWith('https://api.deepseek.com')) {
+  if (new URL(String(url)).host === 'api.deepseek.com') {
     providerCalls++;
     if (delayMs) await new Promise((r) => setTimeout(r, delayMs));
     return new Response(JSON.stringify({ choices: [{ message: { content: 'Welcome to the hearth.' } }] }), { status: 200 });

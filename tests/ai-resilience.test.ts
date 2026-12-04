@@ -16,7 +16,7 @@ let providerCalls = 0;
 let mode: 'down' | 'ok' = 'down';
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (url: any, init: any) => {
-  if (String(url).startsWith('https://api.deepseek.com')) {
+  if (new URL(String(url)).host === 'api.deepseek.com') {
     providerCalls++;
     return mode === 'down' ? new Response('boom', { status: 503 }) : new Response(JSON.stringify({ choices: [{ message: { content: 'Hello from the hearth.' } }] }), { status: 200 });
   }

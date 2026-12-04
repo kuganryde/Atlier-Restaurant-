@@ -21,9 +21,15 @@ const pw = (name: 'STAFF_PASSWORD' | 'ADMIN_PASSWORD') => {
 export const staffEnabled = () => !!pw('STAFF_PASSWORD') || !!pw('ADMIN_PASSWORD');
 export const hasSeparateAdmin = () => !!pw('ADMIN_PASSWORD') && !!pw('STAFF_PASSWORD');
 
-const key = () => crypto.createHash('sha256').update(`staff-session|${process.env.UNSUBSCRIBE_SECRET ?? ''}|${pw('STAFF_PASSWORD')}|${pw('ADMIN_PASSWORD')}`).digest();
+// Session signing key, derived with HKDF from the server secret and both passwords, so rotating any of
+// them invalidates every session. Passwords are never stored, only compared and used as key material.
+const key = () =>
+  Buffer.from(crypto.hkdfSync('sha256', `${pw('STAFF_PASSWORD')}|${pw('ADMIN_PASSWORD')}`, process.env.UNSUBSCRIBE_SECRET ?? '', 'atelier-ochre staff-session v2', 32));
 const mac = (data: string) => crypto.createHmac('sha256', key()).update(data).digest('hex');
-const sha = (s: string) => crypto.createHash('sha256').update(s).digest();
+// Fixed-length digests for a constant-time password compare. Keyed with a random per-process secret: this
+// is a comparison, not stored password hashing (passwords live only in env), so a slow KDF adds nothing.
+const CMP_KEY = crypto.randomBytes(32);
+const sha = (s: string) => crypto.createHmac('sha256', CMP_KEY).update(s).digest();
 const same = (a: Buffer, b: Buffer) => a.length === b.length && crypto.timingSafeEqual(a, b);
 
 /** Constant-time check (both sides hashed, so length cannot leak). Returns the role the password grants, if any. */

@@ -17,7 +17,7 @@ const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 const realFetch = globalThis.fetch;
 const sent: any[] = [];
 const recordingFetch = (async (url: any, init: any) => {
-  if (String(url).startsWith('https://api.resend.com')) {
+  if (new URL(String(url)).host === 'api.resend.com') {
     sent.push({ headers: init.headers, body: JSON.parse(init.body) });
     return new Response('{"id":"x"}', { status: 200 });
   }
@@ -108,7 +108,7 @@ test('inquiry goes to events with reply-to; Resend failure does not fail the req
   assert.equal(sent[0].body.reply_to, 'g@example.com');
 
   process.env.MAIL_MAX_TRIES = '1'; // no retries here, so a leftover retry cannot leak into later tests
-  globalThis.fetch = (async (url: any, init: any) => String(url).startsWith('https://api.resend.com') ? new Response('boom', { status: 500 }) : realFetch(url, init)) as typeof fetch;
+  globalThis.fetch = (async (url: any, init: any) => new URL(String(url)).host === 'api.resend.com' ? new Response('boom', { status: 500 }) : realFetch(url, init)) as typeof fetch;
   const still = await post('/api/inquiries', { name: 'Grace', email: 'g@example.com', message: 'Second enquiry for the salon' });
   assert.equal(still.status, 201);
   await settle();
