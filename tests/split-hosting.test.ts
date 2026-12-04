@@ -55,7 +55,11 @@ test('emails link to the website for site pages and to this server for signed pa
 
 test('the Vercel config rewrites only the read-only pages, adds security headers, and the host script keeps it valid', () => {
   const v = JSON.parse(fs.readFileSync(path.resolve('vercel.json'), 'utf8'));
-  assert.deepEqual(v.rewrites.map((r: any) => r.source).sort(), ['/.well-known/security.txt', '/accessibility', '/privacy', '/terms']);
+  // Same-origin proxy to the VPS: every proxied destination is https and ends with its own source path.
+  const proxied = v.rewrites.filter((r: any) => /^https:/.test(r.destination));
+  for (const r of proxied) assert.ok(r.destination.endsWith(r.source), r.source);
+  for (const want of ['/api/:path*', '/staff/:path*', '/privacy', '/.well-known/security.txt']) assert.ok(proxied.some((r: any) => r.source === want), want);
+  assert.ok(!proxied.some((r: any) => r.source.startsWith('/api/agent')), 'the agent API is never proxied');
   const keys = v.headers.flatMap((h: any) => h.headers.map((x: any) => x.key));
   for (const k of ['Strict-Transport-Security', 'X-Content-Type-Options', 'X-Frame-Options', 'Referrer-Policy']) assert.ok(keys.includes(k), k);
   const script = fs.readFileSync(path.resolve('scripts/set-api-host.mjs'), 'utf8');
@@ -86,5 +90,11 @@ test('the app-only stack joins an existing network, publishes no port and passes
     assert.match(fs.readFileSync(path.join(dir, '.env.example'), 'utf8'), new RegExp(`^#?\\s*${k}=`, 'm'), k);
   }
   assert.match(fs.readFileSync(path.join(dir, 'README.md'), 'utf8'), /respond @internal 404/);
-  assert.equal(JSON.parse(fs.readFileSync(path.resolve('vercel.json'), 'utf8')).rewrites[0].destination, 'https://api.rydetechglobal.com/privacy');
+  const rewrites = JSON.parse(fs.readFileSync(path.resolve('vercel.json'), 'utf8')).rewrites as { source: string; destination: string }[];
+  // Vercel uses the first matching rewrite, so the agent API block must come before the /api proxy.
+  const firstApi = rewrites.findIndex((r) => r.source.startsWith('/api'));
+  assert.equal(rewrites[firstApi].source, '/api/agent');
+  assert.ok(rewrites.slice(0, 2).every((r) => r.source.startsWith('/api/agent') && !r.destination.startsWith('http')), 'agent API is not proxied');
+  for (const r of rewrites.filter((x) => x.destination.startsWith('http'))) assert.match(r.destination, /^https:\/\//);
+  assert.ok(rewrites.some((r) => r.source === '/privacy' && r.destination.endsWith('/privacy')));
 });

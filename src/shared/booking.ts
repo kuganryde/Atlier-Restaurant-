@@ -29,11 +29,13 @@ export interface ReservationInput {
   website?: string; // honeypot: must stay empty
 }
 
+export type BookingSource = 'form' | 'ai' | 'staff' | 'waitlist';
+
 export interface ReservationRecord extends Omit<ReservationInput, 'website' | 'consent'> {
   id: string;
   createdAt: string;
-  /** How the booking arrived (absent on older records). */
-  source?: 'form' | 'ai' | 'staff' | 'waitlist';
+  /** Booking channel (form, ai, staff, waitlist). Absent on legacy records. */
+  source?: BookingSource;
   /** Absent means active (older records predate cancellations). */
   status?: 'active' | 'cancelled';
   reconfirmedAt?: string;
@@ -45,6 +47,15 @@ export interface ReservationRecord extends Omit<ReservationInput, 'website' | 'c
   attendance?: 'arrived' | 'noshow';
   /** Private staff note (never shown to guests). */
   staffNote?: string;
+}
+
+export interface InquiryRecord {
+  id: string;
+  name: string;
+  email: string;
+  message: string;
+  source?: 'form' | 'ai';
+  createdAt: string;
 }
 
 export interface WaitlistEntry {

@@ -1,0 +1,124 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 440" width="1200" height="440" role="img" aria-label="Atelier Ochre Agentic System Architecture">
+  <defs>
+    <linearGradient id="canvas" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#11100e"/>
+      <stop offset="100%" stop-color="#191510"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#e8963f"/>
+      <stop offset="100%" stop-color="#c9692a"/>
+    </linearGradient>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#e8963f"/>
+    </marker>
+  </defs>
+
+  <rect width="1200" height="440" rx="16" fill="url(#canvas)" stroke="#3a332b"/>
+
+  <!-- Header -->
+  <text x="40" y="44" fill="#e8963f" font-family="Georgia, serif" font-size="12" letter-spacing="4">SYSTEM ARCHITECTURE</text>
+  <text x="40" y="72" fill="#f3efe6" font-family="Georgia, serif" font-size="24">End-to-End Agentic Restaurant Pipeline</text>
+  <line x1="40" y1="88" x2="1160" y2="88" stroke="#3a332b" stroke-width="1"/>
+
+  <!-- Column 1: Guest Experience (Vercel) -->
+  <g transform="translate(40, 114)">
+    <rect width="230" height="286" rx="12" fill="#171411" stroke="#6b5638"/>
+    <rect width="230" height="32" rx="12" fill="#241c14"/>
+    <text x="115" y="21" text-anchor="middle" fill="#e3a867" font-family="sans-serif" font-size="11" font-weight="700" letter-spacing="1.5">1. GUEST &amp; ADMIN UI (VERCEL)</text>
+    <text x="18" y="64" fill="#f3efe6" font-family="Georgia, serif" font-size="16">rtlier-restaurant.vercel.app</text>
+    <text x="18" y="86" fill="#a39b8e" font-family="sans-serif" font-size="12">React 19 · Tailwind v4 · GSAP</text>
+
+    <rect x="16" y="106" width="198" height="46" rx="8" fill="#11100e" stroke="#4a3c2b"/>
+    <text x="28" y="126" fill="#e3c9a0" font-family="sans-serif" font-size="12" font-weight="600">Themed AI Concierge</text>
+    <text x="28" y="142" fill="#8b8275" font-family="sans-serif" font-size="10.5">Seats → Summary → Confirmed</text>
+
+    <rect x="16" y="164" width="198" height="46" rx="8" fill="#11100e" stroke="#4a3c2b"/>
+    <text x="28" y="184" fill="#e3c9a0" font-family="sans-serif" font-size="12" font-weight="600">Hearth Reservation Bar</text>
+    <text x="28" y="200" fill="#8b8275" font-family="sans-serif" font-size="10.5">Direct booking + Waitlist + Menu</text>
+
+    <rect x="16" y="222" width="198" height="46" rx="8" fill="#11100e" stroke="#4a3c2b"/>
+    <text x="28" y="242" fill="#e3c9a0" font-family="sans-serif" font-size="12" font-weight="600">Admin Command (/staff)</text>
+    <text x="28" y="258" fill="#8b8275" font-family="sans-serif" font-size="10.5">Service · Reports · Agent Controls</text>
+  </g>
+
+  <!-- Arrow 1 -> 2 -->
+  <line x1="270" y1="257" x2="322" y2="257" stroke="#e8963f" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="296" y="246" text-anchor="middle" fill="#a39b8e" font-family="sans-serif" font-size="10">HTTPS</text>
+
+  <!-- Column 2: VPS Core + Agent Runtime -->
+  <g transform="translate(328, 114)">
+    <rect width="310" height="286" rx="12" fill="#171411" stroke="#e8963f" stroke-width="1.4"/>
+    <rect width="310" height="32" rx="12" fill="url(#accent)"/>
+    <text x="155" y="21" text-anchor="middle" fill="#1a1109" font-family="sans-serif" font-size="11" font-weight="700" letter-spacing="1.5">2. AGENTIC CORE (VPS · PM2 :3020)</text>
+
+    <rect x="16" y="48" width="278" height="58" rx="8" fill="#11100e" stroke="#5a4a33"/>
+    <text x="28" y="69" fill="#f3efe6" font-family="sans-serif" font-size="12.5" font-weight="600">11-Tool Concierge Agent</text>
+    <text x="28" y="86" fill="#a39b8e" font-family="sans-serif" font-size="10.5">Check · Book · Confirm (HMAC) · Modify · Cancel</text>
+    <text x="28" y="99" fill="#a39b8e" font-family="sans-serif" font-size="10.5">Waitlist · Lookup · Private Dining Inquiry</text>
+
+    <rect x="16" y="116" width="278" height="48" rx="8" fill="#11100e" stroke="#5a4a33"/>
+    <text x="28" y="136" fill="#f3efe6" font-family="sans-serif" font-size="12.5" font-weight="600">Ops &amp; Kitchen Prep AI Agents</text>
+    <text x="28" y="153" fill="#a39b8e" font-family="sans-serif" font-size="10.5">Dietary/allergen briefs · Buyout lead triage</text>
+
+    <rect x="16" y="174" width="278" height="48" rx="8" fill="#11100e" stroke="#5a4a33"/>
+    <text x="28" y="194" fill="#f3efe6" font-family="sans-serif" font-size="12.5" font-weight="600">Autonomous Lifecycle Scheduler (30s)</text>
+    <text x="28" y="211" fill="#a39b8e" font-family="sans-serif" font-size="10.5">T-48h/30h/4h Reminders · T-24h Auto-Release</text>
+
+    <rect x="16" y="232" width="278" height="40" rx="8" fill="#1b1611" stroke="#4a3c2b"/>
+    <text x="155" y="256" text-anchor="middle" fill="#e3a867" font-family="sans-serif" font-size="11" font-weight="600">Atomic O(1) Seat Index + Append-Only JSONL</text>
+  </g>
+
+  <!-- Arrows 2 -> 3 (top & bottom) -->
+  <line x1="638" y1="184" x2="690" y2="184" stroke="#e8963f" stroke-width="2" marker-end="url(#arrow)"/>
+  <line x1="638" y1="326" x2="690" y2="326" stroke="#e8963f" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Column 3 Top: Dual LLM Engine -->
+  <g transform="translate(696, 114)">
+    <rect width="215" height="134" rx="12" fill="#171411" stroke="#6b5638"/>
+    <rect width="215" height="30" rx="12" fill="#241c14"/>
+    <text x="107.5" y="19" text-anchor="middle" fill="#e3a867" font-family="sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.4">3. DUAL LLM ENGINE</text>
+    <text x="16" y="56" fill="#f3efe6" font-family="sans-serif" font-size="12.5" font-weight="600">DeepSeek API (Primary)</text>
+    <text x="16" y="72" fill="#a39b8e" font-family="sans-serif" font-size="10.5">~1.4s tool-calling · ~$0.0002/chat</text>
+    <line x1="16" y1="86" x2="199" y2="86" stroke="#2a2520"/>
+    <text x="16" y="106" fill="#b7d9a8" font-family="sans-serif" font-size="12.5" font-weight="600">Local Ollama (Failover)</text>
+    <text x="16" y="122" fill="#a39b8e" font-family="sans-serif" font-size="10.5">$0 cost · PDPA 2010 Sovereign</text>
+  </g>
+
+  <!-- Column 3 Bottom: Resend & Guardrails -->
+  <g transform="translate(696, 266)">
+    <rect width="215" height="134" rx="12" fill="#171411" stroke="#6b5638"/>
+    <rect width="215" height="30" rx="12" fill="#241c14"/>
+    <text x="107.5" y="19" text-anchor="middle" fill="#e3a867" font-family="sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.4">4. EMAIL &amp; SECURITY</text>
+    <text x="16" y="56" fill="#f3efe6" font-family="sans-serif" font-size="12.5" font-weight="600">Resend Mail Queue</text>
+    <text x="16" y="72" fill="#a39b8e" font-family="sans-serif" font-size="10.5">.ics invites · Signed manage links</text>
+    <line x1="16" y1="86" x2="199" y2="86" stroke="#2a2520"/>
+    <text x="16" y="106" fill="#f3efe6" font-family="sans-serif" font-size="12.5" font-weight="600">Defense-in-Depth</text>
+    <text x="16" y="122" fill="#a39b8e" font-family="sans-serif" font-size="10.5">IPv6 /64 limits · CSP · CSRF</text>
+  </g>
+
+  <!-- Arrow 2 -> 4 (n8n) -->
+  <line x1="911" y1="257" x2="950" y2="257" stroke="#e8963f" stroke-width="2" marker-end="url(#arrow)"/>
+
+  <!-- Column 4: n8n Backend Orchestrator -->
+  <g transform="translate(956, 114)">
+    <rect width="204" height="286" rx="12" fill="#171411" stroke="#6b5638"/>
+    <rect width="204" height="32" rx="12" fill="#241c14"/>
+    <text x="102" y="21" text-anchor="middle" fill="#e3a867" font-family="sans-serif" font-size="10.5" font-weight="700" letter-spacing="1.4">5. N8N BACKEND (:5678)</text>
+
+    <rect x="14" y="48" width="176" height="46" rx="7" fill="#11100e" stroke="#4a3c2b"/>
+    <text x="24" y="67" fill="#e3c9a0" font-family="sans-serif" font-size="11.5" font-weight="600">01 Reservation Events</text>
+    <text x="24" y="83" fill="#8b8275" font-family="sans-serif" font-size="10">HMAC webhook orchestrator</text>
+
+    <rect x="14" y="104" width="176" height="46" rx="7" fill="#11100e" stroke="#4a3c2b"/>
+    <text x="24" y="123" fill="#e3c9a0" font-family="sans-serif" font-size="11.5" font-weight="600">02 Daily Ops Brief</text>
+    <text x="24" y="139" fill="#8b8275" font-family="sans-serif" font-size="10">09:30 MYT AI kitchen digest</text>
+
+    <rect x="14" y="160" width="176" height="46" rx="7" fill="#11100e" stroke="#4a3c2b"/>
+    <text x="24" y="179" fill="#e3c9a0" font-family="sans-serif" font-size="11.5" font-weight="600">03 Buyout Triage AI</text>
+    <text x="24" y="195" fill="#8b8275" font-family="sans-serif" font-size="10">Auto-qualifies private events</text>
+
+    <rect x="14" y="216" width="176" height="46" rx="7" fill="#11100e" stroke="#4a3c2b"/>
+    <text x="24" y="235" fill="#e3c9a0" font-family="sans-serif" font-size="11.5" font-weight="600">04 Omnichannel Chat</text>
+    <text x="24" y="251" fill="#8b8275" font-family="sans-serif" font-size="10">WhatsApp / TG / IG bridge</text>
+  </g>
+</svg>

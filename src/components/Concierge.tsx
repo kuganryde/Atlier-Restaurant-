@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { CheckCircle2, MessageSquare, Send, X } from 'lucide-react';
+import { Calendar, CheckCircle2, Clock, MessageSquare, Send, Users, X } from 'lucide-react';
 import { api, ApiError } from '../lib/api.ts';
 import { humanToken } from '../lib/turnstile.ts';
 import { BookingActions, type BookingLinks } from './BookingActions.tsx';
@@ -17,6 +17,22 @@ interface Booking {
   experience: string;
   links?: BookingLinks;
 }
+interface AvailabilityCard {
+  date: string;
+  dateLabel: string;
+  open: boolean;
+  seatings: { seating: string; seatsLeft: number }[];
+}
+interface SummaryCard {
+  date: string;
+  seating: string;
+  party: number;
+  experience: string;
+  name: string;
+  email: string;
+  phone?: string | null;
+  notes?: string | null;
+}
 interface Action {
   label: string;
   message: string;
@@ -25,14 +41,16 @@ interface Reply {
   text: string;
   pending?: string | null;
   actions?: Action[];
+  availability?: AvailabilityCard;
+  summary?: SummaryCard;
   booking?: Booking;
 }
 
 const GREETING: Msg = {
   role: 'assistant',
-  content: 'Welcome to Atelier Ochre. I can guide you through the menu and book your table here. How can I help?',
+  content: 'Welcome to Atelier Ochre. I can check live counter availability, book or modify your table, and arrange private dining. How may I assist?',
 };
-const STARTERS = ['What is on the menu?', 'Book a table', 'Vegetarian options', 'Private dining'];
+const STARTERS = ['Check availability this week', 'Book a table for 2', 'Manage my booking', 'Private dining'];
 
 // One human check opens the chat for a while (the server hands back a short-lived pass).
 let chatPass: string | undefined;
@@ -61,13 +79,16 @@ export function Concierge() {
   const [msgs, setMsgs] = useState<Msg[]>([GREETING]);
   const [pending, setPending] = useState<string | null>(null);
   const [actions, setActions] = useState<Action[]>([]);
+  const [availability, setAvailability] = useState<AvailabilityCard | null>(null);
+  const [summary, setSummary] = useState<SummaryCard | null>(null);
   const [booking, setBooking] = useState<Booking | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const end = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
+  const askRef = useRef<(t: string) => void>(() => {});
 
-  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [msgs, open, busy, booking]);
+  useEffect(() => { end.current?.scrollIntoView({ block: 'end' }); }, [msgs, open, busy, booking, availability, summary]);
   useEffect(() => {
     if (!open) return;
     input.current?.focus();
@@ -75,6 +96,18 @@ export function Concierge() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open]);
+
+  useEffect(() => {
+    const onOpen = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ prompt?: string }>).detail;
+      setOpen(true);
+      if (detail?.prompt) {
+        setTimeout(() => askRef.current(detail.prompt!), 120);
+      }
+    };
+    window.addEventListener('atelier:open-concierge', onOpen);
+    return () => window.removeEventListener('atelier:open-concierge', onOpen);
+  }, []);
 
   async function ask(text: string) {
     const clean = text.trim();
@@ -87,13 +120,21 @@ export function Concierge() {
       setMsgs([...next, { role: 'assistant', content: r.text || 'Sorry, I have nothing to add there.' }]);
       setPending(r.pending ?? null);
       setActions(r.actions ?? []);
-      if (r.booking) setBooking(r.booking);
+      if (r.availability) setAvailability(r.availability);
+      if (r.summary) setSummary(r.summary);
+      if (r.booking) {
+        setBooking(r.booking);
+        setSummary(null);
+      }
     } catch (err) {
       setError((err as Error).message);
     } finally {
       setBusy(false);
     }
   }
+  askRef.current = (t: string) => { void ask(t); };
+
+  const step = booking ? 3 : summary || pending ? 2 : availability ? 1 : 0;
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -107,12 +148,21 @@ export function Concierge() {
     <>
       {open && (
         <section aria-label="AI concierge" className="fixed bottom-24 right-4 z-50 flex h-[min(600px,calc(100dvh-8rem))] w-[min(400px,calc(100vw-2rem))] flex-col overflow-hidden rounded-2xl border border-line-gold bg-[#161412] ring-1 ring-black/60">
-          <header className="flex items-center justify-between border-b border-line px-4 py-3">
-            <div>
-              <h2 className="font-display text-xl leading-none">Concierge</h2>
-              <p className="mt-1 text-[11px] text-faint">AI assistant. Messages are processed by a third-party AI service. Please do not share payment or sensitive details. <a href="/privacy" target="_blank" rel="noopener" className="underline">Privacy</a></p>
+          <header className="border-b border-line px-4 py-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <h2 className="font-display text-xl leading-none text-ivory">Atelier Concierge</h2>
+                <p className="mt-1 text-[11px] text-faint">AI assistant. Messages are processed by a third-party AI service. Please do not share payment or sensitive details. <a href="/privacy" target="_blank" rel="noopener" className="underline">Privacy</a></p>
+              </div>
+              <button type="button" onClick={() => setOpen(false)} aria-label="Close chat" className="flex size-11 flex-none items-center justify-center text-muted hover:text-ivory"><X size={18} /></button>
             </div>
-            <button type="button" onClick={() => setOpen(false)} aria-label="Close chat" className="flex size-11 flex-none items-center justify-center text-muted hover:text-ivory"><X size={18} /></button>
+            {step > 0 && (
+              <ol aria-label="Reservation progress" className="mt-2.5 grid grid-cols-3 gap-1.5 border-t border-line pt-2 text-[10px] uppercase tracking-[.14em]">
+                <li className={step >= 1 ? 'text-ochre-hi' : 'text-faint'}>1. Seats</li>
+                <li className={step >= 2 ? 'text-ochre-hi' : 'text-faint'}>2. Review</li>
+                <li className={step >= 3 ? 'text-ochre-hi' : 'text-faint'}>3. Confirmed</li>
+              </ol>
+            )}
           </header>
 
           <div className="flex-1 space-y-3 overflow-y-auto p-4" role="log" aria-live="polite">
@@ -128,9 +178,39 @@ export function Concierge() {
               </div>
             )}
 
+            {availability && availability.open && !booking && !summary && (
+              <div className="rounded-xl border border-[#4a3c2b] bg-[#1a1612] p-3.5 text-xs" role="status">
+                <p className="flex items-center gap-1.5 uppercase tracking-[.14em] text-ochre-hi"><Calendar size={13} aria-hidden /> {availability.dateLabel}</p>
+                <div className="mt-2.5 grid grid-cols-2 gap-2">
+                  {availability.seatings.map((s) => (
+                    <button
+                      key={s.seating}
+                      type="button"
+                      disabled={busy || s.seatsLeft === 0}
+                      onClick={() => void ask(`I would like the ${s.seating} seating on ${availability.date}.`)}
+                      className="flex flex-col items-start rounded-lg border border-[#3a332b] bg-[#141210] px-3 py-2 text-left transition-colors hover:border-ochre-hi disabled:opacity-45"
+                    >
+                      <span className="flex items-center gap-1 font-serif text-base text-ivory"><Clock size={12} aria-hidden /> {s.seating}</span>
+                      <span className="tabular-nums text-[11px] text-muted">{s.seatsLeft === 0 ? 'Full (Waitlist)' : `${s.seatsLeft} seats left`}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {summary && !booking && (
+              <div className="rounded-xl border border-line-gold bg-[#1b1611] p-4 text-sm" role="status">
+                <p className="text-[11px] uppercase tracking-[.16em] text-ochre-hi">Reservation Summary</p>
+                <p className="mt-1.5 font-display text-lg text-ivory">{summary.date} · {summary.seating}</p>
+                <p className="mt-1 flex items-center gap-1.5 text-xs text-muted"><Users size={13} aria-hidden /> {summary.party} {summary.party === 1 ? 'guest' : 'guests'} · {summary.experience}</p>
+                <p className="mt-1 text-xs text-body">{summary.name} · {summary.email}</p>
+                {summary.notes && <p className="mt-1 text-xs italic text-muted">Notes: {summary.notes}</p>}
+              </div>
+            )}
+
             {booking && (
-              <div className="rounded-xl border border-ochre-lo bg-[#1b1611] p-4 text-sm" role="status">
-                <p className="flex items-center gap-2 font-display text-lg text-ivory"><CheckCircle2 size={18} className="text-ochre-hi" aria-hidden /> Reservation confirmed</p>
+              <div className="rounded-xl border border-ochre-hi bg-[#1b1611] p-4 text-sm" role="status">
+                <p className="flex items-center gap-2 font-display text-lg text-ivory"><CheckCircle2 size={18} className="text-ochre-hi" aria-hidden /> Table Confirmed</p>
                 <p className="mt-2 text-body">Reference <strong className="tracking-wider text-ochre-hi">{booking.id}</strong></p>
                 <p className="text-muted">{formatDate(booking.date)} at {booking.seating} · {booking.party} {booking.party === 1 ? 'guest' : 'guests'}</p>
                 <p className="text-muted">{booking.experience}</p>
